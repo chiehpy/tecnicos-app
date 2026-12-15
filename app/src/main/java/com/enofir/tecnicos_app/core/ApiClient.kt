@@ -230,7 +230,8 @@ object ApiClient {
         initialDiagnosis: List<String>? = null,
         technicianName: String? = null,
         firmwareBelow230: Boolean? = null,
-        discardedFailures: List<String>? = null
+        discardedFailures: List<String>? = null,
+        mainBoardSerial: String? = null
     ): Call<TerminalEventResponse> {
         val s = serial.trim()
         val r = role.trim()
@@ -252,7 +253,8 @@ object ApiClient {
             repairTime = repairTime,
             initialDiagnosis = initialDiagnosis?.takeIf { it.isNotEmpty() },
             firmwareBelow230 = firmwareBelow230,
-            discardedFailures = discardedFailures?.takeIf { it.isNotEmpty() }
+            discardedFailures = discardedFailures?.takeIf { it.isNotEmpty() },
+            mainBoardSerial = mainBoardSerial?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
         )
 
         return api().terminalEvent(payload)
@@ -281,7 +283,8 @@ object ApiClient {
         failureObservations: List<String>? = null,
         initialDiagnosis: List<String>? = null,
         role: String? = null,
-        comments: String? = null
+        comments: String? = null,
+        mainBoardSerial: String? = null
     ): Call<TerminalEventResponse> {
         val s = serial.trim()
         val ts = targetStatus.trim()
@@ -309,7 +312,8 @@ object ApiClient {
             recoveredParts = parts,
             failureObservations = failureObservations?.takeIf { it.isNotEmpty() },
             initialDiagnosis = initialDiagnosis?.takeIf { it.isNotEmpty() },
-            comments = comments?.trim()?.takeIf { it.isNotEmpty() }
+            comments = comments?.trim()?.takeIf { it.isNotEmpty() },
+            mainBoardSerial = mainBoardSerial?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
         )
 
         return api().terminalEvent(payload)

@@ -105,6 +105,11 @@ data class TerminalEventRequest(
     @SerializedName("firmwareBelow230")
     val firmwareBelow230: Boolean? = null,
 
+    // Serie de la placa principal (15-12-2026): sólo si el técnico de Reparación abrió la terminal.
+    // Va a Case.PlacaPrincipalSerial__c. Un MDW viejo ignora el campo.
+    @SerializedName("mainBoardSerial")
+    val mainBoardSerial: String? = null,
+
     // Valor anterior del técnico (para RELEASE)
     @SerializedName("previousValue")
     val previousValue: String? = null

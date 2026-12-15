@@ -52,6 +52,7 @@ import com.enofir.tecnicos_app.model.VmCheckResponse
 import java.io.OutputStream
 import java.net.Socket
 import kotlin.concurrent.thread
+import com.enofir.tecnicos_app.core.PlacaPrincipal
 import com.enofir.tecnicos_app.utils.ChipState
 import com.enofir.tecnicos_app.utils.IrreparableChecker
 import com.enofir.tecnicos_app.utils.StatusChip
@@ -1179,6 +1180,7 @@ class TerminalDetailsActivity : BaseActivity() {
         technicianNameRequired: Boolean = false,
         saveHistory: Boolean = true,
         comments: String? = null,
+        mainBoardSerial: String? = null,
         onOk: (() -> Unit)? = null
     ) {
         btnChangeState.isEnabled = false
@@ -1208,7 +1210,8 @@ class TerminalDetailsActivity : BaseActivity() {
                     failureObservations = failureObservations,
                     initialDiagnosis = initialDiagnosis,
                     role = activeRole,
-                    comments = comments
+                    comments = comments,
+                    mainBoardSerial = mainBoardSerial
                 )
             },
         ) { result ->
@@ -1262,7 +1265,7 @@ class TerminalDetailsActivity : BaseActivity() {
                         executeChangeStatus(
                             serial, newStatus, chip, tvResult, tvStatusValue, btnChangeState,
                             finishOnSuccess, substatus, failureObservations, initialDiagnosis,
-                            recoveredParts, technicianNameRequired, saveHistory, comments, onOk
+                            recoveredParts, technicianNameRequired, saveHistory, comments, mainBoardSerial, onOk
                         )
                     }
                 }
@@ -1271,6 +1274,76 @@ class TerminalDetailsActivity : BaseActivity() {
     }
 
     private var loadingDialog: android.app.ProgressDialog? = null
+    // ===== Serie de la placa principal (15-12-2026) =====
+    // Al cerrar Reparación: «¿Se abrió la terminal?». NO → sigue igual. SÍ → serie de la placa (QR o a mano).
+    // «Atrás» vuelve un paso (de la serie a la pregunta, de la pregunta a los repuestos): elegir SÍ es revertible.
+    // El QR se lee con el lector del laboratorio (escribe como teclado y manda Enter): no hace falta la cámara.
+    private var seriePlacaEscrita = ""
+
+    private fun preguntarSiSeAbrio(onAtras: () -> Unit, onListo: (mainBoardSerial: String?) -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle("¿Se abrió la terminal?")
+            .setMessage("Si la abriste, vas a registrar el número de serie de la placa principal.")
+            .setCancelable(false)
+            .setPositiveButton("SÍ") { _, _ ->
+                pedirSeriePlaca(onAtras = { preguntarSiSeAbrio(onAtras, onListo) }) { onListo(it) }
+            }
+            .setNegativeButton("NO") { _, _ -> onListo(null) }
+            .setNeutralButton("Atrás") { _, _ -> onAtras() }
+            .show()
+    }
+
+    private fun pedirSeriePlaca(
+        onAtras: () -> Unit,
+        mensaje: String = "Escaneá el QR de la placa con el lector o escribí la serie a mano.",
+        onListo: (String) -> Unit,
+    ) {
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val input = android.widget.EditText(this).apply {
+            hint = "Serie de la placa principal"
+            isSingleLine = true
+            filters = arrayOf(android.text.InputFilter.AllCaps(), android.text.InputFilter.LengthFilter(80))
+            setText(seriePlacaEscrita)
+            setSelection(text.length)
+        }
+        val caja = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Serie de la placa principal")
+            .setMessage(mensaje)
+            .setView(caja)
+            .setCancelable(false)
+            .setPositiveButton("Confirmar", null)
+            .setNegativeButton("Atrás") { _, _ ->
+                seriePlacaEscrita = input.text.toString().trim()
+                onAtras()
+            }
+            .create()
+        var hecho = false
+        fun confirmar() {
+            if (hecho) return
+            val v = input.text.toString().trim().uppercase()
+            if (v.isEmpty()) {
+                input.error = "Escaneá el QR o escribí la serie"
+                return
+            }
+            hecho = true
+            seriePlacaEscrita = v
+            dlg.dismiss()
+            onListo(v)
+        }
+        // El lector termina con Enter: confirma igual que el botón.
+        input.setOnEditorActionListener { _, _, _ -> confirmar(); true }
+        input.setOnKeyListener { _, keyCode, ev ->
+            if (keyCode == android.view.KeyEvent.KEYCODE_ENTER && ev.action == android.view.KeyEvent.ACTION_UP) { confirmar(); true } else false
+        }
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { confirmar() }
+            input.requestFocus()
+        }
+        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dlg.show()
+    }
+
     private var completeDone = false
     private var previousTechnicianValue: String? = null
 
@@ -1360,7 +1433,8 @@ class TerminalDetailsActivity : BaseActivity() {
         repairTime: String? = null,
         initialDiagnosis: List<String>? = null,
         firmwareBelow230: Boolean? = null,
-        discardedFailures: List<String>? = null
+        discardedFailures: List<String>? = null,
+        mainBoardSerial: String? = null
     ) {
         btnComplete.isEnabled = false
         StatusChip.apply(chip, ChipState.PROCESSING, "PROCESANDO")
@@ -1376,7 +1450,7 @@ class TerminalDetailsActivity : BaseActivity() {
                 serial = serial,
                 expectedStatus = null,   // COMPLETE: el estado resultante lo decide el Apex (lo reporta el MDW)
                 callFactory = {
-                    ApiClient.complete(serial, role, observations, appOk = appOkValue, firmwareOk = firmwareOk, llaveOk = llaveOk, spareParts = spareParts, caseId = caseId, repairTime = repairTime, initialDiagnosis = initialDiagnosis, technicianName = techName, firmwareBelow230 = firmwareBelow230, discardedFailures = discardedFailures)
+                    ApiClient.complete(serial, role, observations, appOk = appOkValue, firmwareOk = firmwareOk, llaveOk = llaveOk, spareParts = spareParts, caseId = caseId, repairTime = repairTime, initialDiagnosis = initialDiagnosis, technicianName = techName, firmwareBelow230 = firmwareBelow230, discardedFailures = discardedFailures, mainBoardSerial = mainBoardSerial)
                 },
             ) { result ->
                 hideLoadingOverlay()
@@ -2214,19 +2288,34 @@ class TerminalDetailsActivity : BaseActivity() {
                                 onDescartar = { descartadas.add(it) },
                                 onRegistrarRepuesto = { pedirRepuestos() },
                             ) {
-                                val envio = FallasSinRepuesto.aplicar(nuevasFallas, descartadas)
-                                val nowTs = System.currentTimeMillis()
-                                val totalSeconds = ((nowTs - startTimestamp) / 1000).toInt()
-                                val repairTime = "%02d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60)
+                                // Serie de la placa principal (15-12-2026). Si algún repuesto implica abrir la
+                                // terminal se pide directo; si no, se pregunta. «Atrás» vuelve a los repuestos.
+                                val nombres = selected.mapNotNull { id ->
+                                    repairedPartsOptions.firstOrNull { it.sfId == id || it.pn == id }?.name
+                                }
+                                val pedirPlaca: (onAtras: () -> Unit, onListo: (String?) -> Unit) -> Unit =
+                                    if (PlacaPrincipal.abreLaTerminal(nombres)) { atras, listo ->
+                                        pedirSeriePlaca(
+                                            onAtras = atras,
+                                            mensaje = "Los repuestos que elegiste implican abrir la terminal. Escaneá el QR de la placa o escribí la serie a mano.",
+                                        ) { listo(it) }
+                                    } else { atras, listo -> preguntarSiSeAbrio(atras, listo) }
+                                pedirPlaca({ pedirRepuestos() }) { seriePlaca ->
+                                    val envio = FallasSinRepuesto.aplicar(nuevasFallas, descartadas)
+                                    val nowTs = System.currentTimeMillis()
+                                    val totalSeconds = ((nowTs - startTimestamp) / 1000).toInt()
+                                    val repairTime = "%02d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60)
 
-                                executeComplete(
-                                    serial, role, chip, tvResult, btnComplete,
-                                    spareParts = selected.ifEmpty { null },
-                                    caseId = csId,
-                                    repairTime = repairTime,
-                                    initialDiagnosis = envio.initialDiagnosis.ifEmpty { null },
-                                    discardedFailures = envio.discardedFailures.ifEmpty { null }
-                                )
+                                    executeComplete(
+                                        serial, role, chip, tvResult, btnComplete,
+                                        spareParts = selected.ifEmpty { null },
+                                        caseId = csId,
+                                        repairTime = repairTime,
+                                        initialDiagnosis = envio.initialDiagnosis.ifEmpty { null },
+                                        discardedFailures = envio.discardedFailures.ifEmpty { null },
+                                        mainBoardSerial = seriePlaca
+                                    )
+                                }
                             }
                         }
                     }
@@ -2244,19 +2333,27 @@ class TerminalDetailsActivity : BaseActivity() {
                     }
                 }
 
-                executeChangeStatus(
-                    serial = serial,
-                    newStatus = STATUS_PENDIENTE_FACTURACION,
-                    chip = chip,
-                    tvResult = tvResult,
-                    tvStatusValue = tvStatusValue,
-                    btnChangeState = btnChangeState,
-                    finishOnSuccess = true,
-                    substatus = null,
-                    failureObservations = null,
-                    recoveredParts = recoveredPartsStr,
-                    technicianNameRequired = true
-                )
+                // Irreparable (dueño, 15-12-2026): la serie de la placa principal es obligatoria, sin pregunta.
+                // «Atrás» cierra el diálogo y no envía nada.
+                pedirSeriePlaca(
+                    onAtras = {},
+                    mensaje = "Irreparable: escaneá el QR de la placa principal con el lector o escribí la serie a mano. Es obligatoria.",
+                ) { seriePlaca ->
+                    executeChangeStatus(
+                        serial = serial,
+                        newStatus = STATUS_PENDIENTE_FACTURACION,
+                        chip = chip,
+                        tvResult = tvResult,
+                        tvStatusValue = tvStatusValue,
+                        btnChangeState = btnChangeState,
+                        finishOnSuccess = true,
+                        substatus = null,
+                        failureObservations = null,
+                        recoveredParts = recoveredPartsStr,
+                        technicianNameRequired = true,
+                        mainBoardSerial = seriePlaca
+                    )
+                }
                 return@setOnClickListener
             }
 
