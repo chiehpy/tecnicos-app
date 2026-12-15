@@ -205,10 +205,19 @@ object UpdateChecker {
                 outputStream.close()
                 inputStream.close()
 
+                // 15-12-2026: un release sin APK devolvió 0 bytes; la app anotaba la versión como bajada
+                // y no la volvía a ofrecer ("Ya tenés la última versión"). Sólo se anota si es un APK válido.
+                val esApk = file.length() > 0 &&
+                    activity.packageManager.getPackageArchiveInfo(file.absolutePath, 0) != null
                 activity.runOnUiThread {
                     progressDialog.dismiss()
-                    saveDownloadedVersion(activity, version)
-                    installApk(activity, file)
+                    if (!esApk) {
+                        file.delete()
+                        showMessage(activity, "La descarga no es un APK válido. Probá de nuevo en unos minutos.")
+                    } else {
+                        saveDownloadedVersion(activity, version)
+                        installApk(activity, file)
+                    }
                 }
 
             } catch (e: Exception) {
