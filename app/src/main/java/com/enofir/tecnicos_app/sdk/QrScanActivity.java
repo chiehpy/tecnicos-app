@@ -37,13 +37,9 @@ public class QrScanActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Misma preferencia de orientación que el lector de barras
-        SessionManager session = new SessionManager(this);
-        String orientation = session.getScannerOrientation();
-        int requestedOrientation = orientation.equals(SessionManager.SCANNER_LANDSCAPE)
-                ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
-        setRequestedOrientation(requestedOrientation);
+        // TechFlow AR (15-12-2026): siempre vertical. Con la preferencia horizontal del lector de
+        // barras, en la N910 la cámara quedaba girada y chica.
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
 
         super.onCreate(savedInstanceState);
         setContentView(com.enofir.tecnicos_app.R.layout.activity_scan_qr);
@@ -58,14 +54,14 @@ public class QrScanActivity extends AppCompatActivity {
         // Mira cuadrada centrada; el framing rect del BarcodeView coincide con el
         // cuadrado que dibuja el overlay (los dos se centran en la misma vista).
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int side = (int) (Math.min(dm.widthPixels, dm.heightPixels) * 0.6);
+        int side = (int) (Math.min(dm.widthPixels, dm.heightPixels) * 0.8);
         barcodeView.getBarcodeView().setFramingRectSize(new Size(side, side));
         barcodeView.getViewFinder().setVisibility(View.GONE);
         FrameLayout root = findViewById(com.enofir.tecnicos_app.R.id.qr_root);
         root.addView(new QrFrameOverlay(this, side), new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        barcodeView.setStatusText("Apuntá al QR de la batería");
+        barcodeView.setStatusText("Apuntá al QR de la placa");
 
         // Decode continuo: apenas detecta, devuelve y cierra
         barcodeView.decodeContinuous(new BarcodeCallback() {

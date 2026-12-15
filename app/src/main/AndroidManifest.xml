@@ -56,7 +56,7 @@
         <activity
             android:name=".sdk.QrScanActivity"
             android:exported="false"
-            android:screenOrientation="landscape" />
+            android:screenOrientation="portrait" />
         <activity android:name=".ui.SettingsActivity" />
         <activity android:name=".ui.HistoryActivity" />
         <activity
