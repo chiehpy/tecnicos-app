@@ -53,6 +53,10 @@
             android:name=".sdk.ScanActivity"
             android:exported="false"
             android:screenOrientation="landscape" />
+        <activity
+            android:name=".sdk.QrScanActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
         <activity android:name=".ui.SettingsActivity" />
         <activity android:name=".ui.HistoryActivity" />
         <activity

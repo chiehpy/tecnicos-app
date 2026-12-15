@@ -67,17 +67,17 @@ class TerminalDetailsActivity : BaseActivity() {
         const val EXTRA_SERIAL = "extra_serial"
         const val EXTRA_ROLE = "extra_role"
         const val EXTRA_PREVIOUS_TECH = "extra_previous_tech"
-        private const val ROLE_REVISION_INICIAL = "Revisión inicial"
+        private const val ROLE_REVISION_INICIAL = "RevisiÃ³n inicial"
         private const val ROLE_QA = "QA"
         private const val ROLE_RECOVERY = "Recovery"
         private const val ROLE_VERIFICAR_APPS = "Verificar Apps"
         private const val ROLE_PROGRAMADOR = "Programador (carga de firmwares)"
         private const val ROLE_LIMPIEZA    = "Limpieza"
-        private const val ROLE_REPARACION  = "Reparación"
+        private const val ROLE_REPARACION  = "ReparaciÃ³n"
 
         private const val STATUS_IRREPARABLE = "Irreparable"
-        private const val STATUS_REPARACION_TECNICA = "Reparación Técnica"
-        private const val STATUS_PENDIENTE_FACTURACION = "Pendiente de facturación"
+        private const val STATUS_REPARACION_TECNICA = "ReparaciÃ³n TÃ©cnica"
+        private const val STATUS_PENDIENTE_FACTURACION = "Pendiente de facturaciÃ³n"
 
         // Impresora Zebra
         private const val PRINTER_IP = "192.168.0.10"
@@ -85,21 +85,21 @@ class TerminalDetailsActivity : BaseActivity() {
         private const val REQ_PHOTO = 9001
     }
 
-    // Failure observations (Revisión inicial)
+    // Failure observations (RevisiÃ³n inicial)
     private val failureOptions: List<String> get() = FailureObservationsCatalog.OPTIONS
     private val failureSelected: MutableSet<String> = mutableSetOf()
 
-    // Catálogo QA — obtenido desde CatalogsStore (servidor o caché)
+    // CatÃ¡logo QA â€” obtenido desde CatalogsStore (servidor o cachÃ©)
     private val qaOptions: List<String> get() = CatalogsStore.qaOptions
 
-    // Catálogo de repuestos recuperados (Recovery) — filtrado por modelo según serial
+    // CatÃ¡logo de repuestos recuperados (Recovery) â€” filtrado por modelo segÃºn serial
     private var serial: String = ""
     private val recoveredPartsOptions get() = CatalogsStore.getRecoveredParts(serial)
     private val recoveredPartsSelected: BooleanArray by lazy { BooleanArray(recoveredPartsOptions.size) { false } }
 
-    // Catálogo de repuestos utilizados (Reparación) — separado del de Recovery
+    // CatÃ¡logo de repuestos utilizados (ReparaciÃ³n) â€” separado del de Recovery
     private val repairedPartsOptions get() = CatalogsStore.getRepairedParts(serial)
-    // El catálogo puede cambiar de tamaño cuando llega el del MDW por serial: se reajusta al vuelo.
+    // El catÃ¡logo puede cambiar de tamaÃ±o cuando llega el del MDW por serial: se reajusta al vuelo.
     private var repairedPartsSelectedArr = BooleanArray(0)
     private val repairedPartsSelected: BooleanArray
         get() {
@@ -109,8 +109,8 @@ class TerminalDetailsActivity : BaseActivity() {
         }
     private var repairedPartsNoneSelected = false
 
-    // Mochila del técnico (saldo por repuesto, clave = Id de Repuesto__c de 15 caracteres).
-    // null = sin mochila activa, o la consulta falló: la pantalla funciona como antes y el
+    // Mochila del tÃ©cnico (saldo por repuesto, clave = Id de Repuesto__c de 15 caracteres).
+    // null = sin mochila activa, o la consulta fallÃ³: la pantalla funciona como antes y el
     // control real lo hace Salesforce al declarar.
     private var mochilaSaldo: Map<String, Int>? = null
     // Repuestos que Salesforce no controla por mochila (ej. film): se muestran y se eligen como antes.
@@ -126,7 +126,7 @@ class TerminalDetailsActivity : BaseActivity() {
         return saldo[key] ?: 0
     }
 
-    /** Pide la mochila al MDW. Silencioso si falla o si el técnico no tiene mochila activa. */
+    /** Pide la mochila al MDW. Silencioso si falla o si el tÃ©cnico no tiene mochila activa. */
     private fun refreshMochila() {
         ApiClient.fetchMochila().enqueue(object : Callback<MochilaResponse> {
             override fun onResponse(call: Call<MochilaResponse>, response: Response<MochilaResponse>) {
@@ -148,15 +148,15 @@ class TerminalDetailsActivity : BaseActivity() {
     private data class SubOpt(val label: String, val mdwValue: String)
 
     private val reparacionSubstatusOptions: List<SubOpt> = listOf(
-        SubOpt("Reparación", "Reparación"),
-        SubOpt("Programación", "Carga de firmware + Inyección")
+        SubOpt("ReparaciÃ³n", "ReparaciÃ³n"),
+        SubOpt("ProgramaciÃ³n", "Carga de firmware + InyecciÃ³n")
     )
 
     private var currentStatus: String? = null
     private var csId: String? = null
     private var currentAccountName: String? = null
 
-    /** Pide al MDW los repuestos que corresponden a esta terminal (por dueño). Silencioso: si falla queda el catálogo por modelo. */
+    /** Pide al MDW los repuestos que corresponden a esta terminal (por dueÃ±o). Silencioso: si falla queda el catÃ¡logo por modelo. */
     private fun refreshRepuestosPorSerial() {
         val s = serial
         if (s.isBlank()) return
@@ -168,16 +168,16 @@ class TerminalDetailsActivity : BaseActivity() {
                 if (!response.isSuccessful) return
                 CatalogsStore.saveRepuestosPorSerial(s, response.body()?.repuestos?.mapNotNull { it.toPart() })
             }
-            override fun onFailure(call: Call<com.enofir.tecnicos_app.model.RepuestosCatalogoResponse>, t: Throwable) { /* catálogo por modelo */ }
+            override fun onFailure(call: Call<com.enofir.tecnicos_app.model.RepuestosCatalogoResponse>, t: Throwable) { /* catÃ¡logo por modelo */ }
         })
     }
 
-    // Repuestos ya declarados en el caso (cs.declaredParts del lookup). Vacío = igual que antes.
+    // Repuestos ya declarados en el caso (cs.declaredParts del lookup). VacÃ­o = igual que antes.
     private var declaredParts: List<RepuestosDeclarados.Declarado> = emptyList()
     private var currentModelRaw: String = ""
     private var startTimestamp: Long = 0
 
-    // Fallas de Revisión Inicial — cargadas desde el lookup
+    // Fallas de RevisiÃ³n Inicial â€” cargadas desde el lookup
     private var revisionInicialFailures: List<String> = emptyList()
 
     // Estado de validacion QA (calculado en el lookup)
@@ -295,7 +295,7 @@ class TerminalDetailsActivity : BaseActivity() {
     }
 
     /**
-     * Envía el ZPL a la impresora Zebra por TCP socket.
+     * EnvÃ­a el ZPL a la impresora Zebra por TCP socket.
      */
     private fun sendZplToPrinter(
         zpl: String,
@@ -369,7 +369,7 @@ class TerminalDetailsActivity : BaseActivity() {
         layout.addView(tvNote)
 
         AlertDialog.Builder(this)
-            .setTitle("Configurar impresión")
+            .setTitle("Configurar impresiÃ³n")
             .setView(layout)
             .setPositiveButton("Guardar") { _, _ ->
                 val newLsMm = seekShift.progress - maxShift
@@ -410,18 +410,18 @@ class TerminalDetailsActivity : BaseActivity() {
     }
 
     /**
-     * Form 2 del flujo de Revisión inicial COMPLETE — versión de firmware.
-     * Diálogo de una opción; el resultado se envía como firmwareBelow230 en el payload
+     * Form 2 del flujo de RevisiÃ³n inicial COMPLETE â€” versiÃ³n de firmware.
+     * DiÃ¡logo de una opciÃ³n; el resultado se envÃ­a como firmwareBelow230 en el payload
      * del COMPLETE y el Apex lo traduce a un string que anexa a Comentarios__c.
      * - "2.3.0 o mayor" => onAnswered(false) => "Firmware 2.3.0 o superior" (incluye 2.3.0)
      * - "Menor a 2.3.0" => onAnswered(true)  => "Firmware menor a 2.3.0"
-     * - "Cancelar"      => NO invoca el callback => se aborta el COMPLETE (no se envía nada al MDW)
+     * - "Cancelar"      => NO invoca el callback => se aborta el COMPLETE (no se envÃ­a nada al MDW)
      */
     private fun showFirmwareVersionDialog(onAnswered: (firmwareBelow230: Boolean) -> Unit) {
-        // índice 0 = "2.3.0 o mayor" (firmwareBelow230 = false), índice 1 = "Menor a 2.3.0" (true)
+        // Ã­ndice 0 = "2.3.0 o mayor" (firmwareBelow230 = false), Ã­ndice 1 = "Menor a 2.3.0" (true)
         val opciones = arrayOf("2.3.0 o mayor", "Menor a 2.3.0")
         AlertDialog.Builder(this)
-            .setTitle("¿Qué versión de firmware es?")
+            .setTitle("Â¿QuÃ© versiÃ³n de firmware es?")
             .setItems(opciones) { _, which -> onAnswered(which == 1) }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -457,8 +457,8 @@ class TerminalDetailsActivity : BaseActivity() {
         // misma regla ("el diagnostico de placa solo camino a Irreparable").
         val enCelda = when {
             corresponden.isNotEmpty() -> corresponden
-            irreparableOnly -> universo.filter { it.startsWith("Placa dañada") || it.startsWith("Display") || it.startsWith("Carcasa frontal") }
-            !showPlacaDanada -> universo.filter { !it.startsWith("Placa dañada") }
+            irreparableOnly -> universo.filter { it.startsWith("Placa daÃ±ada") || it.startsWith("Display") || it.startsWith("Carcasa frontal") }
+            !showPlacaDanada -> universo.filter { !it.startsWith("Placa daÃ±ada") }
             else -> emptyList()
         }
 
@@ -498,7 +498,7 @@ class TerminalDetailsActivity : BaseActivity() {
                     is FallaDialogItem.Cat -> {
                         val selectedCount = item.cat.subOptions.count { it in failureSelected }
                         val cb = CheckBox(this@TerminalDetailsActivity)
-                        cb.text = "${item.cat.name}  ▶"
+                        cb.text = "${item.cat.name}  â–¶"
                         cb.textSize = 15f
                         cb.setPadding(32, 24, 32, 24)
                         cb.isChecked = selectedCount > 0
@@ -506,7 +506,7 @@ class TerminalDetailsActivity : BaseActivity() {
                         cb.isFocusable = false
                         cb
                     }
-                    is FallaDialogItem.Locked -> TextView(this@TerminalDetailsActivity) // nunca ocurre aquí
+                    is FallaDialogItem.Locked -> TextView(this@TerminalDetailsActivity) // nunca ocurre aquÃ­
                 }
             }
         }
@@ -555,7 +555,7 @@ class TerminalDetailsActivity : BaseActivity() {
                 if (requireSelection && vals.isEmpty()) {
                     AlertDialog.Builder(this)
                         .setTitle("Faltan fallas")
-                        .setMessage("Seleccioná al menos una falla.")
+                        .setMessage("SeleccionÃ¡ al menos una falla.")
                         .setPositiveButton("OK", null)
                         .show()
                     return@setPositiveButton
@@ -565,9 +565,9 @@ class TerminalDetailsActivity : BaseActivity() {
                         .setTitle("Fallas insuficientes")
                         .setMessage(
                             "Las fallas seleccionadas no califican como irreparable.\n\n" +
-                            "Se requiere: placa dañada, carcasa frontal o display roto" +
+                            "Se requiere: placa daÃ±ada, carcasa frontal o display roto" +
                             if (currentAccountName?.trim().equals("Mercado Libre SA", ignoreCase = true))
-                                "." else " combinado con impresora rota, cámara rota o carcasa posterior rota."
+                                "." else " combinado con impresora rota, cÃ¡mara rota o carcasa posterior rota."
                         )
                         .setPositiveButton("OK", null)
                         .show()
@@ -580,11 +580,11 @@ class TerminalDetailsActivity : BaseActivity() {
     }
 
     /**
-     * Form 1 del flujo de Reparación COMPLETE — árbol de fallas.
+     * Form 1 del flujo de ReparaciÃ³n COMPLETE â€” Ã¡rbol de fallas.
      * - "No se encontraron fallas adicionales" al tope (exclusivo con el resto)
-     * - Fallas de Revisión Inicial: pre-chequeadas y bloqueadas (grises)
-     * - El resto del árbol lo arma la matriz del MDW; lo que queda afuera de la celda
-     *   sigue disponible en `Otras fallas →`
+     * - Fallas de RevisiÃ³n Inicial: pre-chequeadas y bloqueadas (grises)
+     * - El resto del Ã¡rbol lo arma la matriz del MDW; lo que queda afuera de la celda
+     *   sigue disponible en `Otras fallas â†’`
      * Devuelve solo las fallas NUEVAS seleccionadas (no las de RI).
      */
     private fun showRepairFallasDialog(onConfirm: (initialDiagnosis: List<String>) -> Unit) {
@@ -595,7 +595,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
         // El arbol lo arma la matriz, igual que el resto de los dialogos. Este era el unico
         // que no la consultaba: recibia el catalogo entero y lo agrupaba con CATEGORIES, la
-        // constante del APK. Por eso ofrecia las de `Placa dañada` (motivo de irreparable) y
+        // constante del APK. Por eso ofrecia las de `Placa daÃ±ada` (motivo de irreparable) y
         // las de `Falta limpieza:` (motivo de rechazo a Limpieza) como si fueran cosas que un
         // tecnico repara. Lo que la celda deja afuera sigue accesible en `Otras fallas`.
         //
@@ -650,7 +650,7 @@ class TerminalDetailsActivity : BaseActivity() {
                     is FallaDialogItem.Cat -> {
                         val selectedCount = item.cat.subOptions.count { it in newSelected }
                         val cb = CheckBox(this@TerminalDetailsActivity)
-                        cb.text = "${item.cat.name}  ▶"
+                        cb.text = "${item.cat.name}  â–¶"
                         cb.textSize = 15f
                         cb.setPadding(32, 24, 32, 24)
                         cb.isChecked = selectedCount > 0
@@ -716,14 +716,14 @@ class TerminalDetailsActivity : BaseActivity() {
             .create()
 
         dialog.show()
-        // Si la terminal ya trae fallas (de Pre-test, tildadas y bloqueadas), el técnico puede continuar sin
-        // marcar "No se encontraron fallas adicionales" (dueño 20-11-2026): las fallas tildadas ya cuentan.
+        // Si la terminal ya trae fallas (de Pre-test, tildadas y bloqueadas), el tÃ©cnico puede continuar sin
+        // marcar "No se encontraron fallas adicionales" (dueÃ±o 20-11-2026): las fallas tildadas ya cuentan.
         val hayFallasCargadas = items.any { it is FallaDialogItem.Locked }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (!noAdditionalSelected && newSelected.isEmpty() && !hayFallasCargadas) {
                 AlertDialog.Builder(this)
                     .setTitle("Falta seleccionar")
-                    .setMessage("Seleccioná al menos una falla o \"$noAdditional\".")
+                    .setMessage("SeleccionÃ¡ al menos una falla o \"$noAdditional\".")
                     .setPositiveButton("OK", null)
                     .show()
                 return@setOnClickListener
@@ -734,11 +734,11 @@ class TerminalDetailsActivity : BaseActivity() {
     }
 
     /**
-     * Form 2 del flujo de Reparación COMPLETE: selección de repuestos utilizados.
+     * Form 2 del flujo de ReparaciÃ³n COMPLETE: selecciÃ³n de repuestos utilizados.
      *
-     * Si el caso ya tiene repuestos declarados (rebote de QA), van arriba en «Ya en la terminal»,
-     * tildados y fijos, y se reenvían siempre: cada envío borra y reinserta los repuestos del caso,
-     * y lo que no se reenvía vuelve a la mochila del técnico que lo consumió.
+     * Si el caso ya tiene repuestos declarados (rebote de QA), van arriba en Â«Ya en la terminalÂ»,
+     * tildados y fijos, y se reenvÃ­an siempre: cada envÃ­o borra y reinserta los repuestos del caso,
+     * y lo que no se reenvÃ­a vuelve a la mochila del tÃ©cnico que lo consumiÃ³.
      */
     private fun showRepairPartsDialog(
         fallasNuevas: List<String> = emptyList(),
@@ -747,8 +747,8 @@ class TerminalDetailsActivity : BaseActivity() {
         val catalogo = repairedPartsOptions
         val declarados = RepuestosDeclarados.agrupar(declaredParts, catalogo)
         val hayDeclarados = declarados.isNotEmpty()
-        // Con repuestos ya en la terminal, la opción 0 sólo dice que no se agrega nada nuevo.
-        val noneLabel = if (hayDeclarados) "Ningún repuesto nuevo" else "No se cambiaron repuestos"
+        // Con repuestos ya en la terminal, la opciÃ³n 0 sÃ³lo dice que no se agrega nada nuevo.
+        val noneLabel = if (hayDeclarados) "NingÃºn repuesto nuevo" else "No se cambiaron repuestos"
         // Orden de hoy (mochila + usage_count) con los sugeridos por falla arriba; sin sugerencias = igual que antes.
         val resultado = RepuestosSugeridos.calcular(
             partes = catalogo,
@@ -769,11 +769,11 @@ class TerminalDetailsActivity : BaseActivity() {
                 val stockSuffix = if ((part.stock ?: 0) > 0) " (${part.stock})" else ""
                 return "${part.name}$usadoSuffix$stockSuffix"
             }
-            // Con mochila activa manda el saldo del técnico: segunda línea destacada,
+            // Con mochila activa manda el saldo del tÃ©cnico: segunda lÃ­nea destacada,
             // y lo que no tiene queda en gris para que se distinga de un vistazo.
             val sb = SpannableStringBuilder("${part.name}$usadoSuffix")
             val ini = sb.length + 1
-            sb.append(if (enMochila > 0) "\nEn tu mochila: $enMochila" else "\nNo está en tu mochila")
+            sb.append(if (enMochila > 0) "\nEn tu mochila: $enMochila" else "\nNo estÃ¡ en tu mochila")
             sb.setSpan(RelativeSizeSpan(0.85f), ini, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (enMochila > 0) {
                 sb.setSpan(StyleSpan(Typeface.BOLD), ini, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -781,7 +781,7 @@ class TerminalDetailsActivity : BaseActivity() {
             } else {
                 sb.setSpan(ForegroundColorSpan(Color.parseColor("#9E9E9E")), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            // Tercera línea en gris: stock total de Salesforce (TotalStock__c, incluye mochilas).
+            // Tercera lÃ­nea en gris: stock total de Salesforce (TotalStock__c, incluye mochilas).
             val iniStock = sb.length + 1
             sb.append("\nEn stock: ${part.stock ?: 0}")
             sb.setSpan(RelativeSizeSpan(0.8f), iniStock, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -799,7 +799,7 @@ class TerminalDetailsActivity : BaseActivity() {
             sb.setSpan(RelativeSizeSpan(0.85f), ini, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             sb.setSpan(StyleSpan(Typeface.BOLD), ini, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             sb.setSpan(ForegroundColorSpan(Color.parseColor("#1565C0")), ini, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            // Repuesto fuera del catálogo de la app: no hay stock que mostrar.
+            // Repuesto fuera del catÃ¡logo de la app: no hay stock que mostrar.
             fila.parte?.let { part ->
                 val iniStock = sb.length + 1
                 sb.append("\nEn stock: ${part.stock ?: 0}")
@@ -823,7 +823,7 @@ class TerminalDetailsActivity : BaseActivity() {
         }
 
         // Lista propia (no setMultiChoiceItems) para que el tilde quede a la derecha:
-        // simple_list_item_multiple_choice pone el checkMark al final del renglón.
+        // simple_list_item_multiple_choice pone el checkMark al final del renglÃ³n.
         val density = resources.displayMetrics.density
         val thumbPx = (44 * density).toInt()
         val gapPx = (12 * density).toInt()
@@ -858,8 +858,8 @@ class TerminalDetailsActivity : BaseActivity() {
                     h.text = allItems[position]
                     return h
                 }
-                // Renglón propio: el layout de Android (simple_list_item_multiple_choice) tiene
-                // alto fijo de una línea y con nombre + mochila + stock se cortaba. Éste crece
+                // RenglÃ³n propio: el layout de Android (simple_list_item_multiple_choice) tiene
+                // alto fijo de una lÃ­nea y con nombre + mochila + stock se cortaba. Ã‰ste crece
                 // con el texto y no arrastra medidas de renglones reciclados.
                 val v = (convertView as? android.widget.CheckedTextView)
                     ?: android.widget.CheckedTextView(parent.context).apply {
@@ -881,7 +881,7 @@ class TerminalDetailsActivity : BaseActivity() {
                         }
                     }
                 v.text = allItems[position]
-                // Sin foto en el equipo (o renglón "Ninguno"): sin miniatura.
+                // Sin foto en el equipo (o renglÃ³n "Ninguno"): sin miniatura.
                 val r = renglones[position]
                 val sfId = when (r) {
                     is Renglon.YaDeclarado -> r.fila.parte?.sfId ?: r.fila.sfId
@@ -915,14 +915,14 @@ class TerminalDetailsActivity : BaseActivity() {
             dialogSelected.forEachIndexed { i, sel -> if (partsList.isItemChecked(i) != sel) partsList.setItemChecked(i, sel) }
             when (efecto) {
                 RepuestosDeclarados.Efecto.BLOQUEADO_DECLARADO -> Toast.makeText(
-                    this, "Ya está en la terminal. Para sacarlo, pedíselo al pañol", Toast.LENGTH_LONG
+                    this, "Ya estÃ¡ en la terminal. Para sacarlo, pedÃ­selo al paÃ±ol", Toast.LENGTH_LONG
                 ).show()
-                // Sin saldo en la mochila: no se puede elegir (Salesforce lo rechazaría igual).
+                // Sin saldo en la mochila: no se puede elegir (Salesforce lo rechazarÃ­a igual).
                 RepuestosDeclarados.Efecto.BLOQUEADO_SIN_SALDO -> {
                     val r = renglones[which] as Renglon.Parte
                     Toast.makeText(
                         this,
-                        "No tenés \"${catalogo[r.origIdx].name}\" en tu mochila. Pedilo al pañol.",
+                        "No tenÃ©s \"${catalogo[r.origIdx].name}\" en tu mochila. Pedilo al paÃ±ol.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -934,7 +934,7 @@ class TerminalDetailsActivity : BaseActivity() {
             if (!RepuestosDeclarados.hayAlgoElegido(renglones, dialogSelected)) {
                 AlertDialog.Builder(this)
                     .setTitle("Falta seleccionar")
-                    .setMessage("Seleccioná al menos un repuesto o \"$noneLabel\".")
+                    .setMessage("SeleccionÃ¡ al menos un repuesto o \"$noneLabel\".")
                     .setPositiveButton("OK", null)
                     .show()
                 return@setOnClickListener
@@ -943,16 +943,16 @@ class TerminalDetailsActivity : BaseActivity() {
             val tildadas = RepuestosDeclarados.partesTildadas(renglones, dialogSelected)
             resultado.orden.forEach { origIdx -> repairedPartsSelected[origIdx] = origIdx in tildadas }
             partsDialog.dismiss()
-            // Ya declarados (una entrada por unidad) + lo nuevo: si no se reenvían, Salesforce los borra.
+            // Ya declarados (una entrada por unidad) + lo nuevo: si no se reenvÃ­an, Salesforce los borra.
             val selected = RepuestosDeclarados.armarEnvio(declarados, getSelectedRepairedParts())
             onConfirm(selected, repairedPartsNoneSelected && !hayDeclarados)
         }
     }
 
     /**
-     * Reparación, al completar: un diálogo por cada falla declarada que exige un repuesto que no se eligió
-     * (dueño, 20-11-2026: avisa, no bloquea). «Descartar falla» la quita y sigue con la próxima;
-     * «Registrar repuesto» vuelve a la lista de repuestos y no completa. Sin pendientes, completa directo.
+     * ReparaciÃ³n, al completar: un diÃ¡logo por cada falla declarada que exige un repuesto que no se eligiÃ³
+     * (dueÃ±o, 20-11-2026: avisa, no bloquea). Â«Descartar fallaÂ» la quita y sigue con la prÃ³xima;
+     * Â«Registrar repuestoÂ» vuelve a la lista de repuestos y no completa. Sin pendientes, completa directo.
      */
     private fun confirmarFallasSinRepuesto(
         pendientes: List<FallasSinRepuesto.Pendiente>,
@@ -977,7 +977,7 @@ class TerminalDetailsActivity : BaseActivity() {
         // Opciones base + extras por modelo
         val isN950 = currentModelRaw.trim().startsWith("N950", ignoreCase = true)
         val effectiveOptions = if (isN950)
-            qaOptions + listOf("Botón de inicio defectuoso")
+            qaOptions + listOf("BotÃ³n de inicio defectuoso")
         else
             qaOptions
 
@@ -1003,7 +1003,7 @@ class TerminalDetailsActivity : BaseActivity() {
                 if (selectedVals.isEmpty()) {
                     AlertDialog.Builder(this)
                         .setTitle("Faltan observaciones")
-                        .setMessage("Seleccioná al menos una observación QA.")
+                        .setMessage("SeleccionÃ¡ al menos una observaciÃ³n QA.")
                         .setPositiveButton("OK", null)
                         .show()
                     return@setPositiveButton
@@ -1021,12 +1021,12 @@ class TerminalDetailsActivity : BaseActivity() {
     }
 
     /**
-     * Rebote: **primero el destino, después el motivo**.
+     * Rebote: **primero el destino, despuÃ©s el motivo**.
      *
-     * El orden está invertido respecto de como era antes, y no es un capricho: las
-     * razones válidas dependen del PAR (rol origen, destino) —a Limpieza no se le manda
-     * "carcasa rota" ni al Programador "film dañado"— así que no se pueden filtrar antes
-     * de saber a dónde va la terminal.
+     * El orden estÃ¡ invertido respecto de como era antes, y no es un capricho: las
+     * razones vÃ¡lidas dependen del PAR (rol origen, destino) â€”a Limpieza no se le manda
+     * "carcasa rota" ni al Programador "film daÃ±ado"â€” asÃ­ que no se pueden filtrar antes
+     * de saber a dÃ³nde va la terminal.
      *
      * Si el MDW no sirve la matriz, la lista de motivos sale sin filtrar y el flujo queda
      * equivalente al anterior.
@@ -1043,8 +1043,8 @@ class TerminalDetailsActivity : BaseActivity() {
             .setItems(safeStatuses.toTypedArray()) { _, which ->
                 val destStatus = safeStatuses[which]
                 if (destStatus == STATUS_REPARACION_TECNICA) {
-                    // El subestado define a QUÉ ROL va: "Reparación" al técnico de
-                    // Reparación, "Carga de firmware + Inyección" al Programador.
+                    // El subestado define a QUÃ‰ ROL va: "ReparaciÃ³n" al tÃ©cnico de
+                    // ReparaciÃ³n, "Carga de firmware + InyecciÃ³n" al Programador.
                     showSubstatusDialogForReparacionTecnica { mdwSubstatus, _ ->
                         pedirMotivoDelRebote(rol, destStatus, mdwSubstatus, onConfirm)
                     }
@@ -1070,7 +1070,7 @@ class TerminalDetailsActivity : BaseActivity() {
             progFirmware = session.isProgrammerFirmware(),
         )
         val rolDestino = FailureMatrix.rolDestino(destStatus, destSubstatus)
-        val titulo = if (rolDestino != null) "Motivo — enviar a $rolDestino" else "Motivo del rechazo"
+        val titulo = if (rolDestino != null) "Motivo â€” enviar a $rolDestino" else "Motivo del rechazo"
 
         // Se reusa el mismo arbol que el resto de los dialogos: agrupa por los grupos del
         // MDW y manda el resto a "Otras fallas".
@@ -1086,7 +1086,7 @@ class TerminalDetailsActivity : BaseActivity() {
         }
     }
 
-    // --- Verificación E2E (Feature 3): reintento bloqueante ---
+    // --- VerificaciÃ³n E2E (Feature 3): reintento bloqueante ---
     private var pendingRetryAction: (() -> Unit)? = null
     private var retryPrevEnabled: Map<Int, Boolean>? = null
     private val retryBlockedButtonIds = intArrayOf(R.id.btnComplete, R.id.btnChangeState, R.id.btnFaltaRepuesto)
@@ -1095,7 +1095,7 @@ class TerminalDetailsActivity : BaseActivity() {
         StatusChip.apply(chip, ChipState.ERROR, "ERROR")
         tvResult.text = message
         pendingRetryAction = retry
-        // Bloqueante: hasta reintentar con éxito, solo "Reintentar" queda disponible.
+        // Bloqueante: hasta reintentar con Ã©xito, solo "Reintentar" queda disponible.
         // Guardamos el estado previo real (solo la 1ra vez) para restaurarlo al resolver.
         if (retryPrevEnabled == null) {
             retryPrevEnabled = retryBlockedButtonIds.associateWith { findViewById<Button>(it)?.isEnabled ?: false }
@@ -1106,7 +1106,7 @@ class TerminalDetailsActivity : BaseActivity() {
             isEnabled = true
         }
         // Pantalla bloqueante con la salida del gate: reintentar, o declarar que no se
-        // pudo resolver (queda registrado en el MDW y recién ahí se desbloquea).
+        // pudo resolver (queda registrado en el MDW y reciÃ©n ahÃ­ se desbloquea).
         PendingGate.showAfterFailure(
             activity = this,
             serial = serial,
@@ -1114,7 +1114,7 @@ class TerminalDetailsActivity : BaseActivity() {
             onRetry = { findViewById<Button>(R.id.btnRetry)?.performClick() },
             onDespachada = {
                 hideRetry()
-                tvResult.text = "Sin confirmar — registrado. Podés continuar."
+                tvResult.text = "Sin confirmar â€” registrado. PodÃ©s continuar."
             },
         )
     }
@@ -1141,7 +1141,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
         EventVerifier.run(
             serial = serial,
-            expectedStatus = null,   // REJECT → el estado resultante lo reporta el MDW (updates.Status)
+            expectedStatus = null,   // REJECT â†’ el estado resultante lo reporta el MDW (updates.Status)
             callFactory = { ApiClient.reject(serial, ROLE_QA, qaObsStringForMdw) },
         ) { result ->
             when (result) {
@@ -1163,7 +1163,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
     /**
      * MODIFY wrapper (named args para evitar mismatch)
-     * technicianNameRequired=true => si no se puede obtener del JWT, no envía.
+     * technicianNameRequired=true => si no se puede obtener del JWT, no envÃ­a.
      */
     private fun executeChangeStatus(
         serial: String,
@@ -1192,7 +1192,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
         if (technicianNameRequired && techName.isNullOrBlank()) {
             StatusChip.apply(chip, ChipState.ERROR, "ERROR")
-            tvResult.text = "No se pudo obtener technicianName. Re-logueá e intentá de nuevo."
+            tvResult.text = "No se pudo obtener technicianName. Re-logueÃ¡ e intentÃ¡ de nuevo."
             btnChangeState.isEnabled = true
             return
         }
@@ -1226,7 +1226,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
                     // Guardar en historial
                     val actionDesc = buildString {
-                        append("→ $newStatus")
+                        append("â†’ $newStatus")
                         if (!failureObservations.isNullOrEmpty()) {
                             append(" (${failureObservations.joinToString(", ")})")
                         }
@@ -1275,27 +1275,35 @@ class TerminalDetailsActivity : BaseActivity() {
 
     private var loadingDialog: android.app.ProgressDialog? = null
     // ===== Serie de la placa principal (15-12-2026) =====
-    // Al cerrar Reparación: «¿Se abrió la terminal?». NO → sigue igual. SÍ → serie de la placa (QR o a mano).
-    // «Atrás» vuelve un paso (de la serie a la pregunta, de la pregunta a los repuestos): elegir SÍ es revertible.
-    // El QR se lee con el lector del laboratorio (escribe como teclado y manda Enter): no hace falta la cámara.
+    // Al cerrar ReparaciÃ³n: Â«Â¿Se abriÃ³ la terminal?Â». NO â†’ sigue igual. SÃ â†’ serie de la placa (QR o a mano).
+    // Â«AtrÃ¡sÂ» vuelve un paso (de la serie a la pregunta, de la pregunta a los repuestos): elegir SÃ es revertible.
+    // El QR se lee con el lector del laboratorio (escribe como teclado y manda Enter) o con la cÃ¡mara
+    // (Â«Escanear QRÂ», el mismo lector de la serie de baterÃ­a de TechFlow CL).
     private var seriePlacaEscrita = ""
+    private var onPlacaEscaneada: ((String) -> Unit)? = null
+    private val placaScanLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val code = res.data?.getStringExtra(com.enofir.tecnicos_app.sdk.ScanActivity.EXTRA_RESULT)?.trim()
+        if (res.resultCode == android.app.Activity.RESULT_OK && !code.isNullOrEmpty()) onPlacaEscaneada?.invoke(code)
+    }
 
     private fun preguntarSiSeAbrio(onAtras: () -> Unit, onListo: (mainBoardSerial: String?) -> Unit) {
         AlertDialog.Builder(this)
-            .setTitle("¿Se abrió la terminal?")
-            .setMessage("Si la abriste, vas a registrar el número de serie de la placa principal.")
+            .setTitle("Â¿Se abriÃ³ la terminal?")
+            .setMessage("Si la abriste, vas a registrar el nÃºmero de serie de la placa principal.")
             .setCancelable(false)
-            .setPositiveButton("SÍ") { _, _ ->
+            .setPositiveButton("SÃ") { _, _ ->
                 pedirSeriePlaca(onAtras = { preguntarSiSeAbrio(onAtras, onListo) }) { onListo(it) }
             }
             .setNegativeButton("NO") { _, _ -> onListo(null) }
-            .setNeutralButton("Atrás") { _, _ -> onAtras() }
+            .setNeutralButton("AtrÃ¡s") { _, _ -> onAtras() }
             .show()
     }
 
     private fun pedirSeriePlaca(
         onAtras: () -> Unit,
-        mensaje: String = "Escaneá el QR de la placa con el lector o escribí la serie a mano.",
+        mensaje: String = "EscaneÃ¡ el QR de la placa con el lector o escribÃ­ la serie a mano.",
         onListo: (String) -> Unit,
     ) {
         val pad = (16 * resources.displayMetrics.density).toInt()
@@ -1313,7 +1321,8 @@ class TerminalDetailsActivity : BaseActivity() {
             .setView(caja)
             .setCancelable(false)
             .setPositiveButton("Confirmar", null)
-            .setNegativeButton("Atrás") { _, _ ->
+            .setNeutralButton("Escanear QR", null)
+            .setNegativeButton("AtrÃ¡s") { _, _ ->
                 seriePlacaEscrita = input.text.toString().trim()
                 onAtras()
             }
@@ -1323,7 +1332,7 @@ class TerminalDetailsActivity : BaseActivity() {
             if (hecho) return
             val v = input.text.toString().trim().uppercase()
             if (v.isEmpty()) {
-                input.error = "Escaneá el QR o escribí la serie"
+                input.error = "EscaneÃ¡ el QR o escribÃ­ la serie"
                 return
             }
             hecho = true
@@ -1331,13 +1340,23 @@ class TerminalDetailsActivity : BaseActivity() {
             dlg.dismiss()
             onListo(v)
         }
-        // El lector termina con Enter: confirma igual que el botón.
+        // El lector termina con Enter: confirma igual que el botÃ³n.
         input.setOnEditorActionListener { _, _, _ -> confirmar(); true }
         input.setOnKeyListener { _, keyCode, ev ->
             if (keyCode == android.view.KeyEvent.KEYCODE_ENTER && ev.action == android.view.KeyEvent.ACTION_UP) { confirmar(); true } else false
         }
         dlg.setOnShowListener {
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { confirmar() }
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                onPlacaEscaneada = { code ->
+                    input.setText(code.trim().uppercase())
+                    input.setSelection(input.text.length)
+                    input.error = null
+                }
+                placaScanLauncher.launch(
+                    android.content.Intent(this, com.enofir.tecnicos_app.sdk.QrScanActivity::class.java)
+                )
+            }
             input.requestFocus()
         }
         dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
@@ -1364,7 +1383,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
     private fun showSuccessAndFinish(caseId: String?) {
         completeDone = true
-        val msg = if (!caseId.isNullOrBlank()) "Cargado en SF · $caseId" else "Cargado correctamente en SF"
+        val msg = if (!caseId.isNullOrBlank()) "Cargado en SF Â· $caseId" else "Cargado correctamente en SF"
         android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             setResult(Activity.RESULT_OK)
@@ -1374,7 +1393,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
     private fun showErrorAlert(msg: String, onRetry: () -> Unit) {
         AlertDialog.Builder(this)
-            .setTitle("Error de conexión")
+            .setTitle("Error de conexiÃ³n")
             .setMessage("No se pudo validar con Salesforce.\n\n$msg")
             .setPositiveButton("Reintentar") { _, _ -> onRetry() }
             .setNegativeButton("Cancelar", null)
@@ -1389,7 +1408,7 @@ class TerminalDetailsActivity : BaseActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Abandonar terminal")
-            .setMessage("¿Querés salir sin completar? Se liberará la asignación.")
+            .setMessage("Â¿QuerÃ©s salir sin completar? Se liberarÃ¡ la asignaciÃ³n.")
             .setPositiveButton("Abandonar") { _, _ ->
                 sendRelease()
             }
@@ -1475,7 +1494,7 @@ class TerminalDetailsActivity : BaseActivity() {
                     is EventVerifier.Result.Failed -> {
                         StatusChip.apply(chip, ChipState.ERROR, "ERROR")
                         // Rechazo de Salesforce al registrar repuestos (p. ej. "La mochila de X no tiene ..."):
-                        // el mensaje ya esta en español y explica la causa, se muestra tal cual.
+                        // el mensaje ya esta en espaÃ±ol y explica la causa, se muestra tal cual.
                         val rechazoMsg = result.lastResponse
                             ?.takeIf { it.errorCode == "SF_PARTS_ERROR" }
                             ?.message?.takeIf { it.isNotBlank() }
@@ -1483,14 +1502,14 @@ class TerminalDetailsActivity : BaseActivity() {
                         if (rechazoMsg != null) {
                             // Rechazo de negocio: reenviar lo mismo vuelve a fallar y el MDW no abre
                             // pendiente. Se libera la pantalla para que el tecnico cambie los
-                            // repuestos (o los pida al pañol) y complete de nuevo.
+                            // repuestos (o los pida al paÃ±ol) y complete de nuevo.
                             hideRetry()
                             tvResult.text = rechazoMsg
                             btnComplete.isEnabled = true
                             if (!isFinishing && !isDestroyed) {
                                 AlertDialog.Builder(this@TerminalDetailsActivity)
                                     .setTitle("No se registraron los repuestos")
-                                    .setMessage("$rechazoMsg\n\nLa terminal no avanzó. Revisá los repuestos elegidos y volvé a completar.")
+                                    .setMessage("$rechazoMsg\n\nLa terminal no avanzÃ³. RevisÃ¡ los repuestos elegidos y volvÃ© a completar.")
                                     .setPositiveButton("Entendido", null)
                                     .show()
                             }
@@ -1514,14 +1533,14 @@ class TerminalDetailsActivity : BaseActivity() {
         startTimestamp = System.currentTimeMillis()
         android.util.Log.d("HistoryDebug", "onCreate: startTimestamp=$startTimestamp")
 
-        // Refrescar catálogos al abrir cada terminal (silencioso si falla)
+        // Refrescar catÃ¡logos al abrir cada terminal (silencioso si falla)
         ApiClient.fetchCatalogs().enqueue(object : Callback<CatalogsResponse> {
             override fun onResponse(call: Call<CatalogsResponse>, response: Response<CatalogsResponse>) {
                 if (response.isSuccessful) {
                     response.body()?.let { CatalogsStore.save(it, this@TerminalDetailsActivity) }
                 }
             }
-            override fun onFailure(call: Call<CatalogsResponse>, t: Throwable) { /* usa caché o defaults */ }
+            override fun onFailure(call: Call<CatalogsResponse>, t: Throwable) { /* usa cachÃ© o defaults */ }
         })
 
         val chronometer = findViewById<Chronometer>(R.id.chronometer)
@@ -1554,7 +1573,7 @@ class TerminalDetailsActivity : BaseActivity() {
         val qaConflictRow = findViewById<View>(R.id.qaConflictRow)
         val tvQaConflictItems = findViewById<TextView>(R.id.tvQaConflictItems)
 
-        // Nuevos campos de técnicos
+        // Nuevos campos de tÃ©cnicos
         val finalDiagnosisRow = findViewById<View>(R.id.finalDiagnosisRow)
         val tvFinalDiagnosisValue = findViewById<TextView>(R.id.tvFinalDiagnosisValue)
         val receivedByRow = findViewById<View>(R.id.receivedByRow)
@@ -1644,7 +1663,7 @@ class TerminalDetailsActivity : BaseActivity() {
             startActivityForResult(intent, REQ_PHOTO)
         }
 
-        // Reintento de verificación E2E (Feature 3): re-ejecuta la última acción no confirmada
+        // Reintento de verificaciÃ³n E2E (Feature 3): re-ejecuta la Ãºltima acciÃ³n no confirmada
         findViewById<Button>(R.id.btnRetry).setOnClickListener {
             val action = pendingRetryAction
             hideRetry()
@@ -1653,7 +1672,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
         if (isRevisionInicial) {
             failureObsContainer.visibility = View.GONE
-            btnComplete.text = "Enviar a reparación técnica"
+            btnComplete.text = "Enviar a reparaciÃ³n tÃ©cnica"
             btnChangeState.text = "Irreparable"
             btnChangeState.isEnabled = true
             btnChangeState.alpha = 1.0f
@@ -1663,7 +1682,7 @@ class TerminalDetailsActivity : BaseActivity() {
             btnComplete.text = "APROBAR TERMINAL"
             btnComplete.isEnabled = false
             btnChangeState.text = "RECHAZAR TERMINAL"
-            // Botones de impresión se muestran solo para N910 (ver lookup)
+            // Botones de impresiÃ³n se muestran solo para N910 (ver lookup)
 
             // Imprimir etiqueta ZPL
             btnPrintLabel.setOnClickListener {
@@ -1700,13 +1719,13 @@ class TerminalDetailsActivity : BaseActivity() {
 
                     override fun onFailure(call: Call<PrintLabelResponse>, t: Throwable) {
                         StatusChip.apply(chip, ChipState.ERROR, "ERROR")
-                        tvResult.text = "Falla de conexión: ${t.message}"
+                        tvResult.text = "Falla de conexiÃ³n: ${t.message}"
                         btnPrintLabel.isEnabled = true
                     }
                 })
             }
 
-            // Configurar impresión
+            // Configurar impresiÃ³n
             btnPrintConfig.setOnClickListener {
                 showPrintConfigDialog()
             }
@@ -1716,7 +1735,7 @@ class TerminalDetailsActivity : BaseActivity() {
             btnComplete.text = "PROCESAR TERMINAL"
             btnChangeState.text = "REVERTIR ESTADO"
 
-            // Solo selecciona y muestra. (Camino A: se envía en MODIFY al completar)
+            // Solo selecciona y muestra. (Camino A: se envÃ­a en MODIFY al completar)
             btnSelectRecoveredParts.setOnClickListener {
                 val sortedIndices = recoveredPartsOptions.indices
                     .sortedByDescending { i ->
@@ -1770,7 +1789,7 @@ class TerminalDetailsActivity : BaseActivity() {
             btnFaltaRepuesto.visibility = View.VISIBLE
 
             btnFaltaRepuesto.setOnClickListener {
-                // Catálogo de repuestos según modelo (mismo que Reparación)
+                // CatÃ¡logo de repuestos segÃºn modelo (mismo que ReparaciÃ³n)
                 val parts = repairedPartsOptions
                 val sortedIndices = parts.indices.sortedByDescending { i ->
                     parts[i].usageCount ?: getPartUsageCount(parts[i].sfId ?: parts[i].pn)
@@ -1792,7 +1811,7 @@ class TerminalDetailsActivity : BaseActivity() {
                         if (chosenNames.isEmpty()) {
                             AlertDialog.Builder(this)
                                 .setTitle("Falta seleccionar")
-                                .setMessage("Seleccioná al menos un repuesto.")
+                                .setMessage("SeleccionÃ¡ al menos un repuesto.")
                                 .setPositiveButton("OK", null)
                                 .show()
                             return@setPositiveButton
@@ -1802,12 +1821,12 @@ class TerminalDetailsActivity : BaseActivity() {
 
                         AlertDialog.Builder(this)
                             .setTitle("Confirmar")
-                            .setMessage("Se cambiará el subestado a \"Esperando repuesto\".\n\n$commentsText")
+                            .setMessage("Se cambiarÃ¡ el subestado a \"Esperando repuesto\".\n\n$commentsText")
                             .setPositiveButton("Aceptar") { _, _ ->
-                                // Ruteo por la verificación E2E (mismo camino que el resto de los MODIFY)
+                                // Ruteo por la verificaciÃ³n E2E (mismo camino que el resto de los MODIFY)
                                 executeChangeStatus(
                                     serial = serial,
-                                    newStatus = currentStatus ?: "Reparación Técnica",
+                                    newStatus = currentStatus ?: "ReparaciÃ³n TÃ©cnica",
                                     chip = chip,
                                     tvResult = tvResult,
                                     tvStatusValue = tvStatusValue,
@@ -1880,7 +1899,7 @@ class TerminalDetailsActivity : BaseActivity() {
                     // Guardar accountName para IrreparableChecker
                     currentAccountName = cs?.accountName?.trim()
 
-                    // Mostrar botones de impresión solo para QA si el serial está en la VM
+                    // Mostrar botones de impresiÃ³n solo para QA si el serial estÃ¡ en la VM
                     if (isQa) {
                         ApiClient.vmCheck(serial).enqueue(object : Callback<VmCheckResponse> {
                             override fun onResponse(call: Call<VmCheckResponse>, response: Response<VmCheckResponse>) {
@@ -1890,7 +1909,7 @@ class TerminalDetailsActivity : BaseActivity() {
                                 }
                             }
                             override fun onFailure(call: Call<VmCheckResponse>, t: Throwable) {
-                                // Sin conexión o error: dejar botones ocultos
+                                // Sin conexiÃ³n o error: dejar botones ocultos
                             }
                         })
                     }
@@ -1925,7 +1944,7 @@ class TerminalDetailsActivity : BaseActivity() {
                         tvQaRejectCountValue.text = "-"
                     }
 
-                    // Mostrar campos de técnicos si tienen valor
+                    // Mostrar campos de tÃ©cnicos si tienen valor
                     cs?.finalDiagnosis?.trim()?.takeIf { present(it) }?.let {
                         finalDiagnosisRow.visibility = View.VISIBLE
                         tvFinalDiagnosisValue.text = it
@@ -1964,8 +1983,8 @@ class TerminalDetailsActivity : BaseActivity() {
                     }
 
                     if (isQa) {
-                        // N910 → solo firmware, llave y limpieza (sin apps)
-                        // N950 y otros → los 4 campos
+                        // N910 â†’ solo firmware, llave y limpieza (sin apps)
+                        // N950 y otros â†’ los 4 campos
                         val isN910 = currentModelRaw.trim().equals("N910", ignoreCase = true)
 
                         val missing = mutableListOf<String>()
@@ -2013,7 +2032,7 @@ class TerminalDetailsActivity : BaseActivity() {
 
         // ===== CAMBIAR ESTADO =====
         btnChangeState.setOnClickListener {
-            // SIN APPS: envía COMPLETE con role "Verificar Apps"
+            // SIN APPS: envÃ­a COMPLETE con role "Verificar Apps"
             if (isVerificarApps) {
                 btnChangeState.isEnabled = false
                 btnComplete.isEnabled = false
@@ -2057,7 +2076,7 @@ class TerminalDetailsActivity : BaseActivity() {
                     }
                     override fun onFailure(call: Call<TerminalEventResponse>, t: Throwable) {
                         StatusChip.apply(chip, ChipState.ERROR, "ERROR")
-                        tvResult.text = "Falla de conexión: ${t.message}"
+                        tvResult.text = "Falla de conexiÃ³n: ${t.message}"
                         btnChangeState.isEnabled = true
                         btnComplete.isEnabled = true
                     }
@@ -2065,7 +2084,7 @@ class TerminalDetailsActivity : BaseActivity() {
                 return@setOnClickListener
             }
 
-            // Programador / Limpieza: rechazo con catálogo de fallas → initialDiagnosis
+            // Programador / Limpieza: rechazo con catÃ¡logo de fallas â†’ initialDiagnosis
             if (isProgramador || isLimpieza) {
                 showRejectWithFailuresDialog { failures, destStatus, destSubstatus ->
                     val rejectionStr = "Rechazado por: ${failures.joinToString(", ")}"
@@ -2111,8 +2130,8 @@ class TerminalDetailsActivity : BaseActivity() {
                     AlertDialog.Builder(this)
                         .setTitle("Confirmar cambio a Irreparable")
                         .setMessage(
-                            "Razón: ${selectedFallas.joinToString(", ")}\n\n" +
-                                    "¿Estás seguro que querés marcar este terminal como Irreparable?"
+                            "RazÃ³n: ${selectedFallas.joinToString(", ")}\n\n" +
+                                    "Â¿EstÃ¡s seguro que querÃ©s marcar este terminal como Irreparable?"
                         )
                         .setPositiveButton("Aceptar") { _, _ ->
                             executeChangeStatus(
@@ -2146,14 +2165,14 @@ class TerminalDetailsActivity : BaseActivity() {
 
                         fun runModifyThenMaybeReject(resolvedSubstatus: String?, resolvedFailures: List<String>?) {
                             val confirmMsg = buildString {
-                                append("¿Estás seguro que vas a cambiar este terminal de estado \"$fromStatus\" a \"$newStatus\"?")
+                                append("Â¿EstÃ¡s seguro que vas a cambiar este terminal de estado \"$fromStatus\" a \"$newStatus\"?")
                                 if (resolvedSubstatus != null) append("\n\nSubestado: $resolvedSubstatus")
                                 if (!resolvedFailures.isNullOrEmpty()) append("\n\nFallas: ${resolvedFailures.joinToString(", ")}")
                             }
 
                             fun doModifyThenMaybeReject(qaObsForMdw: String?, qaObsForUi: String?) {
                                 val isIrreparable = newStatus == STATUS_IRREPARABLE
-                                // Revisión Inicial → FailureObservations__c; otros roles → InitialDiagnosis__c
+                                // RevisiÃ³n Inicial â†’ FailureObservations__c; otros roles â†’ InitialDiagnosis__c
                                 val irreparableUsesFailureObs = isIrreparable && role == ROLE_REVISION_INICIAL
                                 executeChangeStatus(
                                     serial = serial,
@@ -2262,19 +2281,19 @@ class TerminalDetailsActivity : BaseActivity() {
                 return@setOnClickListener
             }
 
-            // Reparación: Form 1 (fallas) → Form 2 (repuestos) → COMPLETE
+            // ReparaciÃ³n: Form 1 (fallas) â†’ Form 2 (repuestos) â†’ COMPLETE
             if (isReparacion) {
                 if (csId.isNullOrBlank()) {
                     StatusChip.apply(chip, ChipState.ERROR, "ERROR")
-                    tvResult.text = "No se pudo obtener el ID del caso de SF. Reiniciá la pantalla."
+                    tvResult.text = "No se pudo obtener el ID del caso de SF. ReiniciÃ¡ la pantalla."
                     return@setOnClickListener
                 }
 
                 // Form 1: fallas encontradas
                 showRepairFallasDialog { nuevasFallas ->
                     // Form 2: repuestos utilizados -> confirmar fallas sin su repuesto -> COMPLETE.
-                    // Las decisiones de «Descartar falla» se conservan si el técnico vuelve a los repuestos,
-                    // salvo que ahora haya elegido la pieza: entonces la falla vuelve a ser válida.
+                    // Las decisiones de Â«Descartar fallaÂ» se conservan si el tÃ©cnico vuelve a los repuestos,
+                    // salvo que ahora haya elegido la pieza: entonces la falla vuelve a ser vÃ¡lida.
                     val descartadas = mutableListOf<FallasSinRepuesto.Pendiente>()
                     fun pedirRepuestos() {
                         showRepairPartsDialog(nuevasFallas) { selected, _ ->
@@ -2288,8 +2307,8 @@ class TerminalDetailsActivity : BaseActivity() {
                                 onDescartar = { descartadas.add(it) },
                                 onRegistrarRepuesto = { pedirRepuestos() },
                             ) {
-                                // Serie de la placa principal (15-12-2026). Si algún repuesto implica abrir la
-                                // terminal se pide directo; si no, se pregunta. «Atrás» vuelve a los repuestos.
+                                // Serie de la placa principal (15-12-2026). Si algÃºn repuesto implica abrir la
+                                // terminal se pide directo; si no, se pregunta. Â«AtrÃ¡sÂ» vuelve a los repuestos.
                                 val nombres = selected.mapNotNull { id ->
                                     repairedPartsOptions.firstOrNull { it.sfId == id || it.pn == id }?.name
                                 }
@@ -2297,7 +2316,7 @@ class TerminalDetailsActivity : BaseActivity() {
                                     if (PlacaPrincipal.abreLaTerminal(nombres)) { atras, listo ->
                                         pedirSeriePlaca(
                                             onAtras = atras,
-                                            mensaje = "Los repuestos que elegiste implican abrir la terminal. Escaneá el QR de la placa o escribí la serie a mano.",
+                                            mensaje = "Los repuestos que elegiste implican abrir la terminal. EscaneÃ¡ el QR de la placa o escribÃ­ la serie a mano.",
                                         ) { listo(it) }
                                     } else { atras, listo -> preguntarSiSeAbrio(atras, listo) }
                                 pedirPlaca({ pedirRepuestos() }) { seriePlaca ->
@@ -2333,11 +2352,11 @@ class TerminalDetailsActivity : BaseActivity() {
                     }
                 }
 
-                // Irreparable (dueño, 15-12-2026): la serie de la placa principal es obligatoria, sin pregunta.
-                // «Atrás» cierra el diálogo y no envía nada.
+                // Irreparable (dueÃ±o, 15-12-2026): la serie de la placa principal es obligatoria, sin pregunta.
+                // Â«AtrÃ¡sÂ» cierra el diÃ¡logo y no envÃ­a nada.
                 pedirSeriePlaca(
                     onAtras = {},
-                    mensaje = "Irreparable: escaneá el QR de la placa principal con el lector o escribí la serie a mano. Es obligatoria.",
+                    mensaje = "Irreparable: escaneÃ¡ el QR de la placa principal con el lector o escribÃ­ la serie a mano. Es obligatoria.",
                 ) { seriePlaca ->
                     executeChangeStatus(
                         serial = serial,
@@ -2364,8 +2383,8 @@ class TerminalDetailsActivity : BaseActivity() {
                 val doLlaves = session.isProgrammerLlaves()
                 if (!doFirmware && !doLlaves) {
                     AlertDialog.Builder(this)
-                        .setTitle("Configuración incompleta")
-                        .setMessage("No tenés ningún tipo de programación configurado en Ajustes.")
+                        .setTitle("ConfiguraciÃ³n incompleta")
+                        .setMessage("No tenÃ©s ningÃºn tipo de programaciÃ³n configurado en Ajustes.")
                         .setPositiveButton("OK", null)
                         .show()
                     return@setOnClickListener
@@ -2381,13 +2400,13 @@ class TerminalDetailsActivity : BaseActivity() {
             if (isRevisionInicial) {
                 showFailureTreeDialog(
                     title = "Fallas encontradas (obligatorio)",
-                    positiveLabel = "Enviar a reparación",
+                    positiveLabel = "Enviar a reparaciÃ³n",
                     showPlacaDanada = false,
                     requireSelection = true,
                     // Pre-test reporta fallas de LLEGADA: la matriz las acota.
                     corresponden = FailureMatrix.diagnostico(ROLE_REVISION_INICIAL)
                 ) { observations ->
-                    // Form 2: versión de firmware → COMPLETE (el booleano va como firmwareBelow230 → Comentarios__c en SF)
+                    // Form 2: versiÃ³n de firmware â†’ COMPLETE (el booleano va como firmwareBelow230 â†’ Comentarios__c en SF)
                     val proceedWithFirmware = {
                         showFirmwareVersionDialog { firmwareBelow230 ->
                             executeComplete(
@@ -2401,11 +2420,11 @@ class TerminalDetailsActivity : BaseActivity() {
                         AlertDialog.Builder(this)
                             .setTitle("Advertencia: Terminal potencialmente irreparable")
                             .setMessage(
-                                "Las fallas seleccionadas indican que este terminal podría ser irreparable:\n\n" +
+                                "Las fallas seleccionadas indican que este terminal podrÃ­a ser irreparable:\n\n" +
                                         "${observations.joinToString(", ")}\n\n" +
-                                        "¿Estás seguro que querés enviarlo a reparación técnica en lugar de marcarlo como Irreparable?"
+                                        "Â¿EstÃ¡s seguro que querÃ©s enviarlo a reparaciÃ³n tÃ©cnica en lugar de marcarlo como Irreparable?"
                             )
-                            .setPositiveButton("Sí, enviar a reparación") { _, _ -> proceedWithFirmware() }
+                            .setPositiveButton("SÃ­, enviar a reparaciÃ³n") { _, _ -> proceedWithFirmware() }
                             .setNegativeButton("Cancelar", null)
                             .show()
                     } else {
