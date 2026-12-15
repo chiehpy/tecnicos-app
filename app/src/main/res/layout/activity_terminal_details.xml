@@ -515,6 +515,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+        <!-- Serie de la placa principal (15-12-2026): se escanea cuando la terminal está abierta,
+             en Reparación (voluntaria) y Recovery (obligatoria). Viaja con el cierre. -->
+        <Button
+            android:id="@+id/btnEscanearPlaca"
+            android:text="ESCANEAR PLACA"
+            android:layout_marginTop="8dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="#00796B"
+            android:textColor="#FFFFFF"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/btnFaltaRepuesto"
             android:text="FALTA REPUESTO"

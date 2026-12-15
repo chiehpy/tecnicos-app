@@ -5,28 +5,19 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Repuestos que implican abrir la terminal (dueño, 15-12-2026). */
+/** Validación de la serie de la placa principal (15-12-2026). */
 class PlacaPrincipalReglaTest {
     @Test
-    fun abrenLaTerminal() {
-        listOf(
-            "Impresora", "Display", "Carcasa frontal + Display (amarilla)", "Carcasa posterior (blanca)",
-            "Placa IO", "Conductive Foam", "Flex BEyF", "Pila", "Camara posterior",
-        ).forEach { assertTrue(it, PlacaPrincipal.abre(it)) }
+    fun aceptaSeriesDePlaca() {
+        listOf("321082097B253300080474", "pcb-prueba-rec1", "NCB901503884", " 321082097b2533 ")
+            .forEach { assertTrue(it, PlacaPrincipal.serieValida(it)) }
     }
 
     @Test
-    fun noAbrenLaTerminal() {
+    fun rechazaOtrosQr() {
         listOf(
-            "Tapa impresora (amarilla)", "Tapa bateria (blanca)", "Tapa de batería", "Rodillo",
-            "Almohadilla de apoyo", "Goma superior", "Goma inferior", "Lente de camara (MP)", "Film pantalla", "Rodillo - USADO", "Bateria",
-        ).forEach { assertFalse(it, PlacaPrincipal.abre(it)) }
-    }
-
-    @Test
-    fun alcanzaConUnoQueAbra() {
-        assertTrue(PlacaPrincipal.abreLaTerminal(listOf("Rodillo", "Display")))
-        assertFalse(PlacaPrincipal.abreLaTerminal(listOf("Rodillo", "Tapa impresora (amarilla)")))
-        assertFalse(PlacaPrincipal.abreLaTerminal(emptyList()))
+            "WIFI:T:WPA;S:RED;P:CLAVE;;", "https://enofir.com", "", "ABC", "SERIE CON ESPACIOS", null,
+            "X".repeat(41),
+        ).forEach { assertFalse(it.toString(), PlacaPrincipal.serieValida(it)) }
     }
 }

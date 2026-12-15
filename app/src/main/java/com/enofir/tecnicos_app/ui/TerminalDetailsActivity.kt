@@ -1288,19 +1288,6 @@ class TerminalDetailsActivity : BaseActivity() {
         if (res.resultCode == android.app.Activity.RESULT_OK && !code.isNullOrEmpty()) onPlacaEscaneada?.invoke(code)
     }
 
-    private fun preguntarSiSeAbrio(onAtras: () -> Unit, onListo: (mainBoardSerial: String?) -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle("¿Se abrió la terminal?")
-            .setMessage("Si la abriste, vas a registrar el número de serie de la placa principal.")
-            .setCancelable(false)
-            .setPositiveButton("SÍ") { _, _ ->
-                pedirSeriePlaca(onAtras = { preguntarSiSeAbrio(onAtras, onListo) }) { onListo(it) }
-            }
-            .setNegativeButton("NO") { _, _ -> onListo(null) }
-            .setNeutralButton("Atrás") { _, _ -> onAtras() }
-            .show()
-    }
-
     private fun pedirSeriePlaca(
         onAtras: () -> Unit,
         mensaje: String = "Escaneá el QR de la placa (lector o cámara) o escribí la serie a mano.",
@@ -1322,10 +1309,8 @@ class TerminalDetailsActivity : BaseActivity() {
             .setCancelable(false)
             .setPositiveButton("Confirmar", null)
             .setNeutralButton("Escanear QR", null)
-            .setNegativeButton("Atrás") { _, _ ->
-                seriePlacaEscrita = input.text.toString().trim()
-                onAtras()
-            }
+            // «Atrás» no guarda lo escrito sin confirmar (podría no ser una serie válida).
+            .setNegativeButton("Atrás") { _, _ -> onAtras() }
             .create()
         var hecho = false
         fun confirmar() {
@@ -1333,6 +1318,11 @@ class TerminalDetailsActivity : BaseActivity() {
             val v = input.text.toString().trim().uppercase()
             if (v.isEmpty()) {
                 input.error = "Escaneá el QR o escribí la serie"
+                return
+            }
+            // 15-12-2026: un técnico escaneó el QR del WiFi y quedó grabado como serie.
+            if (!PlacaPrincipal.serieValida(v)) {
+                input.error = "Eso no es una serie de placa (sólo letras, números y guiones). Escaneá el QR de la placa."
                 return
             }
             hecho = true
@@ -1596,6 +1586,7 @@ class TerminalDetailsActivity : BaseActivity() {
         val btnComplete = findViewById<Button>(R.id.btnComplete)
         val btnChangeState = findViewById<Button>(R.id.btnChangeState)
         val btnFaltaRepuesto = findViewById<Button>(R.id.btnFaltaRepuesto)
+        val btnEscanearPlaca = findViewById<Button>(R.id.btnEscanearPlaca)
         val btnPrintLabel = findViewById<Button>(R.id.btnPrintLabel)
         val btnPrintConfig = findViewById<Button>(R.id.btnPrintConfig)
         val btnTakePhoto = findViewById<Button>(R.id.btnTakePhoto)
@@ -1616,6 +1607,20 @@ class TerminalDetailsActivity : BaseActivity() {
         val isLimpieza    = role == ROLE_LIMPIEZA
         val isReparacion  = role == ROLE_REPARACION
         if (isReparacion) { refreshMochila(); com.enofir.tecnicos_app.core.FotosRepuestos.refresh(this) }
+
+        // Serie de la placa principal (15-12-2026, pedido de los técnicos): se escanea con la terminal
+        // abierta, desde este botón, y viaja con el cierre. Reparación: voluntaria. Recovery: obligatoria.
+        if (isReparacion || isRecovery) {
+            fun pintarBotonPlaca() {
+                btnEscanearPlaca.text = if (seriePlacaEscrita.isBlank()) "ESCANEAR PLACA"
+                    else "PLACA: $seriePlacaEscrita (tocar para cambiar)"
+            }
+            btnEscanearPlaca.visibility = View.VISIBLE
+            pintarBotonPlaca()
+            btnEscanearPlaca.setOnClickListener {
+                pedirSeriePlaca(onAtras = {}) { pintarBotonPlaca() }
+            }
+        }
 
         // Recovery views
         val recoveryContainer = findViewById<View>(R.id.recoveryContainer)
@@ -2307,19 +2312,10 @@ class TerminalDetailsActivity : BaseActivity() {
                                 onDescartar = { descartadas.add(it) },
                                 onRegistrarRepuesto = { pedirRepuestos() },
                             ) {
-                                // Serie de la placa principal (15-12-2026). Si algún repuesto implica abrir la
-                                // terminal se pide directo; si no, se pregunta. «Atrás» vuelve a los repuestos.
-                                val nombres = selected.mapNotNull { id ->
-                                    repairedPartsOptions.firstOrNull { it.sfId == id || it.pn == id }?.name
-                                }
-                                val pedirPlaca: (onAtras: () -> Unit, onListo: (String?) -> Unit) -> Unit =
-                                    if (PlacaPrincipal.abreLaTerminal(nombres)) { atras, listo ->
-                                        pedirSeriePlaca(
-                                            onAtras = atras,
-                                            mensaje = "Los repuestos que elegiste implican abrir la terminal. Escaneá el QR de la placa o escribí la serie a mano.",
-                                        ) { listo(it) }
-                                    } else { atras, listo -> preguntarSiSeAbrio(atras, listo) }
-                                pedirPlaca({ pedirRepuestos() }) { seriePlaca ->
+                                // Serie de la placa principal: voluntaria (técnicos, 15-12-2026). Se escanea con
+                                // el botón ESCANEAR PLACA mientras la terminal está abierta; al cerrar no se pregunta.
+                                run {
+                                    val seriePlaca = seriePlacaEscrita.takeIf { PlacaPrincipal.serieValida(it) }
                                     val envio = FallasSinRepuesto.aplicar(nuevasFallas, descartadas)
                                     val nowTs = System.currentTimeMillis()
                                     val totalSeconds = ((nowTs - startTimestamp) / 1000).toInt()
@@ -2352,12 +2348,9 @@ class TerminalDetailsActivity : BaseActivity() {
                     }
                 }
 
-                // Irreparable (dueño, 15-12-2026): la serie de la placa principal es obligatoria, sin pregunta.
-                // «Atrás» cierra el diálogo y no envía nada.
-                pedirSeriePlaca(
-                    onAtras = {},
-                    mensaje = "Irreparable: escaneá el QR de la placa principal (lector o cámara) o escribí la serie a mano. Es obligatoria.",
-                ) { seriePlaca ->
+                // Irreparable (dueño, 15-12-2026): la serie de la placa principal es obligatoria. Si no se
+                // escaneó con ESCANEAR PLACA, se pide acá. «Atrás» cierra el diálogo y no envía nada.
+                fun procesarRecovery(seriePlaca: String) {
                     executeChangeStatus(
                         serial = serial,
                         newStatus = STATUS_PENDIENTE_FACTURACION,
@@ -2372,6 +2365,14 @@ class TerminalDetailsActivity : BaseActivity() {
                         technicianNameRequired = true,
                         mainBoardSerial = seriePlaca
                     )
+                }
+                if (PlacaPrincipal.serieValida(seriePlacaEscrita)) {
+                    procesarRecovery(seriePlacaEscrita)
+                } else {
+                    pedirSeriePlaca(
+                        onAtras = {},
+                        mensaje = "Irreparable: escaneá el QR de la placa principal (lector o cámara) o escribí la serie a mano. Es obligatoria.",
+                    ) { procesarRecovery(it) }
                 }
                 return@setOnClickListener
             }
