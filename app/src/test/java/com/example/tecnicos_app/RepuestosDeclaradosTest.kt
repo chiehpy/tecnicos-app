@@ -312,6 +312,18 @@ class RepuestosDeclaradosTest {
         assertEquals(setOf(2), RepuestosDeclarados.pretildarSinDeclarados(setOf(0, 1, 2), catalogoVariantes, f))
     }
 
+    @Test fun lo_ya_puesto_no_se_ofrece_abajo_con_ninguna_ficha() {
+        // Declarada la USADA: la USADA (mismo Id) y la NUEVA (mismo nombre) salen de la lista; el resto queda.
+        val f = RepuestosDeclarados.agrupar(listOf(Declarado(POST_USADA, 1, "Pablo")), catalogoVariantes)
+        assertEquals(setOf(0, 1), RepuestosDeclarados.indicesOcultos(catalogoVariantes, f))
+        val orden = listOf(0, 1, 2).filter { it !in RepuestosDeclarados.indicesOcultos(catalogoVariantes, f) }
+        val r = RepuestosDeclarados.renglones(f, orden, setOf(2))
+        assertTrue(r.none { it is Renglon.Parte && it.origIdx in setOf(0, 1) })
+        assertTrue(r.any { it == Renglon.Parte(2) })
+        // Sin declarados no se oculta nada.
+        assertTrue(RepuestosDeclarados.indicesOcultos(catalogoVariantes, emptyList()).isEmpty())
+    }
+
     @Test fun repetidos_se_detectan_y_se_quitan_pero_los_declarados_quedan() {
         val f = RepuestosDeclarados.agrupar(listOf(Declarado(POST_USADA, 1, "Pablo")), catalogoVariantes)
         val r = RepuestosDeclarados.renglones(f, listOf(0, 1, 2))

@@ -762,7 +762,11 @@ class TerminalDetailsActivity : BaseActivity() {
             tieneSeleccionPrevia = repairedPartsNoneSelected || repairedPartsSelected.any { it },
         )
         val pretildar = RepuestosDeclarados.pretildarSinDeclarados(resultado.pretildar, catalogo, declarados)
-        val renglones = RepuestosDeclarados.renglones(declarados, resultado.orden, resultado.sugeridas)
+        // Lo que la terminal ya tiene puesto no se ofrece abajo (ni como sugerido ni en «Otros»).
+        val ocultos = RepuestosDeclarados.indicesOcultos(catalogo, declarados)
+        val renglones = RepuestosDeclarados.renglones(
+            declarados, resultado.orden.filter { it !in ocultos }, resultado.sugeridas - ocultos
+        )
         // Los sugeridos por las fallas se remarcan: fondo ámbar, etiqueta y encabezado propio.
         fun esSugerida(r: Renglon) = r is Renglon.Parte && r.origIdx in resultado.sugeridas
         fun conEtiquetaSugerido(texto: CharSequence): CharSequence {
@@ -981,7 +985,8 @@ class TerminalDetailsActivity : BaseActivity() {
             fun confirmar() {
                 repairedPartsNoneSelected = RepuestosDeclarados.ningunoElegido(renglones, dialogSelected)
                 val tildadas = RepuestosDeclarados.partesTildadas(renglones, dialogSelected)
-                resultado.orden.forEach { origIdx -> repairedPartsSelected[origIdx] = origIdx in tildadas }
+                // Todo el catálogo, también lo oculto: una selección vieja no puede quedar tildada sin verse.
+                catalogo.indices.forEach { origIdx -> repairedPartsSelected[origIdx] = origIdx in tildadas }
                 partsDialog.dismiss()
                 // Ya declarados que siguen tildados (una entrada por unidad) + lo nuevo: lo que no se reenvía,
                 // Salesforce lo borra (así el técnico revierte un repuesto cargado por error).

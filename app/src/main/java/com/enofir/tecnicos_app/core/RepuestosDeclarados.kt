@@ -158,6 +158,16 @@ object RepuestosDeclarados {
         }
     }
 
+    /**
+     * Partes del catálogo que NO deben ofrecerse abajo porque la terminal ya tiene esa pieza
+     * (mismo Id o mismo nombre, con cualquier ficha: usada, nueva, color). No pueden existir dos
+     * repuestos del mismo nombre en la lista (dueño, 16-12-2026). Para cambiar una pieza por otra
+     * ficha, primero se destilda la ya declarada.
+     */
+    fun indicesOcultos(catalogo: List<RecoveredPartItem>, filas: List<Fila>): Set<Int> =
+        if (filas.isEmpty()) emptySet()
+        else catalogo.indices.filter { yaDeclarada(catalogo[it], filas) }.toSet()
+
     /** Partes nuevas tildadas (origIdx) que repiten una ya declarada y conservada. */
     fun repetidos(
         renglones: List<Renglon>, sel: BooleanArray, catalogo: List<RecoveredPartItem>, conservados: List<Fila>,
