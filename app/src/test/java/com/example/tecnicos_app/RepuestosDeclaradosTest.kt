@@ -286,6 +286,55 @@ class RepuestosDeclaradosTest {
         )
     }
 
+    // ---------- repetidos (caso 00041343, 16-12-2026) ----------
+
+    private val POST_USADA = "a03Vr00000lGEHkIAO"
+    private val POST_NUEVA = "a03Vr00000lGEZZIAO"
+    private val catalogoVariantes = listOf(
+        RecoveredPartItem("111018119U", "Carcasa posterior Amarilla - MP - USADO(Bottom Case Y)", sfId = POST_USADA, stock = 3),
+        RecoveredPartItem("111018119", "Carcasa posterior (amarilla)", sfId = POST_NUEVA, stock = 3),
+        RecoveredPartItem("112020225", "KEY-FPC MP", sfId = FLEX, stock = 3),
+    )
+
+    @Test fun nombre_base_ignora_color_marca_usado_y_parentesis() {
+        assertEquals("carcasa posterior", RepuestosDeclarados.nombreBase("Carcasa posterior Amarilla - MP - USADO(Bottom Case Y)"))
+        assertEquals("carcasa posterior", RepuestosDeclarados.nombreBase("Carcasa posterior (amarilla)"))
+        assertEquals("placa io", RepuestosDeclarados.nombreBase("Placa IO (IO Board) N950 - MP"))
+        assertNotEquals(RepuestosDeclarados.nombreBase("Almohadilla de apoyo superior"), RepuestosDeclarados.nombreBase("Almohadilla de apoyo inferior"))
+    }
+
+    @Test fun pretildado_no_suma_la_misma_pieza_con_otra_ficha() {
+        // Declarada la USADA; el pretildado por falla elegía la NUEVA (otro Id): se sumaba dos veces.
+        val f = RepuestosDeclarados.agrupar(listOf(Declarado(POST_USADA, 1, "Pablo")), catalogoVariantes)
+        assertTrue(RepuestosDeclarados.yaDeclarada(catalogoVariantes[0], f))   // mismo Id
+        assertTrue(RepuestosDeclarados.yaDeclarada(catalogoVariantes[1], f))   // misma pieza, otra ficha
+        assertFalse(RepuestosDeclarados.yaDeclarada(catalogoVariantes[2], f))  // otra pieza
+        assertEquals(setOf(2), RepuestosDeclarados.pretildarSinDeclarados(setOf(0, 1, 2), catalogoVariantes, f))
+    }
+
+    @Test fun repetidos_se_detectan_y_se_quitan_pero_los_declarados_quedan() {
+        val f = RepuestosDeclarados.agrupar(listOf(Declarado(POST_USADA, 1, "Pablo")), catalogoVariantes)
+        val r = RepuestosDeclarados.renglones(f, listOf(0, 1, 2))
+        val sel = RepuestosDeclarados.seleccionInicial(r, false) { false }
+        RepuestosDeclarados.tocar(r, sel, r.indexOf(Renglon.Parte(1)), true) { 5 }   // otra ficha de la misma pieza
+        RepuestosDeclarados.tocar(r, sel, r.indexOf(Renglon.Parte(2)), true) { 5 }   // pieza distinta
+        val conservados = RepuestosDeclarados.declaradosConservados(r, sel)
+        assertEquals(listOf(1), RepuestosDeclarados.repetidos(r, sel, catalogoVariantes, conservados))
+        RepuestosDeclarados.quitarRepetidos(r, sel, catalogoVariantes, conservados)
+        assertEquals(setOf(2), RepuestosDeclarados.partesTildadas(r, sel))
+        assertEquals(f, RepuestosDeclarados.declaradosConservados(r, sel))
+        assertTrue(RepuestosDeclarados.repetidos(r, sel, catalogoVariantes, conservados).isEmpty())
+    }
+
+    @Test fun si_quito_el_declarado_su_pieza_ya_no_cuenta_como_repetida() {
+        val f = RepuestosDeclarados.agrupar(listOf(Declarado(POST_USADA, 1, "Pablo")), catalogoVariantes)
+        val r = RepuestosDeclarados.renglones(f, listOf(0, 1, 2))
+        val sel = RepuestosDeclarados.seleccionInicial(r, false) { false }
+        RepuestosDeclarados.tocar(r, sel, 1, checked = false) { 5 }                    // revierte la usada
+        RepuestosDeclarados.tocar(r, sel, r.indexOf(Renglon.Parte(1)), true) { 5 }     // y pone la nueva
+        assertTrue(RepuestosDeclarados.repetidos(r, sel, catalogoVariantes, RepuestosDeclarados.declaradosConservados(r, sel)).isEmpty())
+    }
+
     @Test fun pretildado_de_sugeridos_no_duplica_un_declarado() {
         val f = filas(Declarado(DISPLAY, 1, "Pablo"))
         assertEquals(setOf(1), RepuestosDeclarados.pretildarSinDeclarados(setOf(0, 1), catalogo, f))

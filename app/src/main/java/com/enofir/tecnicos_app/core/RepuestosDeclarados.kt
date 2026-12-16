@@ -134,8 +134,44 @@ object RepuestosDeclarados {
      */
     fun pretildarSinDeclarados(pretildar: Set<Int>, catalogo: List<RecoveredPartItem>, filas: List<Fila>): Set<Int> {
         if (filas.isEmpty()) return pretildar
-        val declaradas = filas.mapNotNull { clave(it.sfId) }.toSet()
-        return pretildar.filter { clave(catalogo.getOrNull(it)?.sfId) !in declaradas }.toSet()
+        return pretildar.filter { !yaDeclarada(catalogo.getOrNull(it), filas) }.toSet()
+    }
+
+    /** Nombre sin color, marca ni usado/nuevo: sirve para saber si dos fichas son la misma pieza. */
+    fun nombreBase(nombre: String): String = nombre.lowercase()
+        .replace(Regex("""\(.*?\)"""), " ")
+        .replace(Regex("""\b(amarilla|amarillo|blanca|blanco|celeste|negra|negro|mp|usado|usada|usados|nuevo|nueva|n910|n950|n850)\b"""), " ")
+        .replace(Regex("""[-\s]+"""), " ")
+        .trim()
+
+    /**
+     * La parte del catálogo ya está declarada en el caso: mismo Id, o la misma pieza con otra ficha
+     * (usada / nueva / otro color). Sin esto, el pretildado por falla la volvía a sumar y se
+     * consumía dos veces (caso 00041343, 16-12-2026: dictamen repetido y error de 255 caracteres).
+     */
+    fun yaDeclarada(parte: RecoveredPartItem?, filas: List<Fila>): Boolean {
+        if (parte == null || filas.isEmpty()) return false
+        val k = clave(parte.sfId)
+        val base = nombreBase(parte.name)
+        return filas.any { f ->
+            (k != null && clave(f.sfId) == k) || (base.isNotEmpty() && nombreBase(f.nombre) == base)
+        }
+    }
+
+    /** Partes nuevas tildadas (origIdx) que repiten una ya declarada y conservada. */
+    fun repetidos(
+        renglones: List<Renglon>, sel: BooleanArray, catalogo: List<RecoveredPartItem>, conservados: List<Fila>,
+    ): List<Int> = renglones.indices.mapNotNull { i ->
+        (renglones[i] as? Renglon.Parte)
+            ?.takeIf { sel[i] && yaDeclarada(catalogo.getOrNull(it.origIdx), conservados) }?.origIdx
+    }
+
+    /** Destilda las partes nuevas que repiten una ya declarada. */
+    fun quitarRepetidos(
+        renglones: List<Renglon>, sel: BooleanArray, catalogo: List<RecoveredPartItem>, conservados: List<Fila>,
+    ) {
+        val rep = repetidos(renglones, sel, catalogo, conservados).toSet()
+        renglones.indices.forEach { i -> if ((renglones[i] as? Renglon.Parte)?.origIdx in rep) sel[i] = false }
     }
 
     /**

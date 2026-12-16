@@ -830,7 +830,9 @@ class TerminalDetailsActivity : BaseActivity() {
         }
 
         val dialogSelected = RepuestosDeclarados.seleccionInicial(renglones, repairedPartsNoneSelected) { origIdx ->
-            repairedPartsSelected.getOrElse(origIdx) { false } || origIdx in pretildar
+            // Lo ya declarado nunca arranca tildado otra vez abajo (ni por el pretildado ni por una selección previa).
+            (repairedPartsSelected.getOrElse(origIdx) { false } || origIdx in pretildar) &&
+                !RepuestosDeclarados.yaDeclarada(catalogo.getOrNull(origIdx), declarados)
         }
 
         // Lista propia (no setMultiChoiceItems) para que el tilde quede a la derecha:
@@ -976,15 +978,36 @@ class TerminalDetailsActivity : BaseActivity() {
                     .show()
                 return@setOnClickListener
             }
-            repairedPartsNoneSelected = RepuestosDeclarados.ningunoElegido(renglones, dialogSelected)
-            val tildadas = RepuestosDeclarados.partesTildadas(renglones, dialogSelected)
-            resultado.orden.forEach { origIdx -> repairedPartsSelected[origIdx] = origIdx in tildadas }
-            partsDialog.dismiss()
-            // Ya declarados que siguen tildados (una entrada por unidad) + lo nuevo: lo que no se reenvía,
-            // Salesforce lo borra (así el técnico revierte un repuesto cargado por error).
+            fun confirmar() {
+                repairedPartsNoneSelected = RepuestosDeclarados.ningunoElegido(renglones, dialogSelected)
+                val tildadas = RepuestosDeclarados.partesTildadas(renglones, dialogSelected)
+                resultado.orden.forEach { origIdx -> repairedPartsSelected[origIdx] = origIdx in tildadas }
+                partsDialog.dismiss()
+                // Ya declarados que siguen tildados (una entrada por unidad) + lo nuevo: lo que no se reenvía,
+                // Salesforce lo borra (así el técnico revierte un repuesto cargado por error).
+                val conservados = RepuestosDeclarados.declaradosConservados(renglones, dialogSelected)
+                val selected = RepuestosDeclarados.armarEnvio(conservados, getSelectedRepairedParts())
+                onConfirm(selected, repairedPartsNoneSelected && conservados.isEmpty())
+            }
+            // Un repuesto nuevo que repite uno ya en la terminal se descontaría dos veces de las mochilas:
+            // se avisa antes de confirmar (por defecto se quitan los repetidos).
             val conservados = RepuestosDeclarados.declaradosConservados(renglones, dialogSelected)
-            val selected = RepuestosDeclarados.armarEnvio(conservados, getSelectedRepairedParts())
-            onConfirm(selected, repairedPartsNoneSelected && conservados.isEmpty())
+            val repetidos = RepuestosDeclarados.repetidos(renglones, dialogSelected, catalogo, conservados)
+            if (repetidos.isEmpty()) {
+                confirmar()
+            } else {
+                val lista = repetidos.joinToString("\n") { "• " + catalogo[it].name }
+                AlertDialog.Builder(this)
+                    .setTitle("Repuestos repetidos")
+                    .setMessage("Ya están en la terminal y los marcaste otra vez:\n$lista\n\nSi los sumás, se descuentan dos veces de las mochilas.")
+                    .setPositiveButton("Quitar repetidos") { _, _ ->
+                        RepuestosDeclarados.quitarRepetidos(renglones, dialogSelected, catalogo, conservados)
+                        confirmar()
+                    }
+                    .setNegativeButton("Es otra unidad") { _, _ -> confirmar() }
+                    .setNeutralButton("Volver", null)
+                    .show()
+            }
         }
     }
 
