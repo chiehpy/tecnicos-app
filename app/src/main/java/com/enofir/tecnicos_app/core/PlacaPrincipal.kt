@@ -2,7 +2,7 @@ package com.enofir.tecnicos_app.core
 
 /**
  * Serie de la placa principal (15-12-2026). Se escanea con el botón ESCANEAR PLACA mientras la terminal
- * está abierta: voluntaria en Reparación, obligatoria en Recovery. Viaja con el cierre (mainBoardSerial).
+ * está abierta: voluntaria en Reparación y en Recovery. Viaja con el cierre (mainBoardSerial).
  */
 object PlacaPrincipal {
     // Sólo letras, números y guiones (la serie real es como 321082097B253300080474). Rechaza otros QR,

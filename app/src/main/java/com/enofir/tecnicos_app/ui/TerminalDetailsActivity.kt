@@ -1609,7 +1609,7 @@ class TerminalDetailsActivity : BaseActivity() {
         if (isReparacion) { refreshMochila(); com.enofir.tecnicos_app.core.FotosRepuestos.refresh(this) }
 
         // Serie de la placa principal (15-12-2026, pedido de los técnicos): se escanea con la terminal
-        // abierta, desde este botón, y viaja con el cierre. Reparación: voluntaria. Recovery: obligatoria.
+        // abierta, desde este botón, y viaja con el cierre. Voluntaria en Reparación y en Recovery.
         if (isReparacion || isRecovery) {
             fun pintarBotonPlaca() {
                 btnEscanearPlaca.text = if (seriePlacaEscrita.isBlank()) "ESCANEAR PLACA"
@@ -2348,9 +2348,8 @@ class TerminalDetailsActivity : BaseActivity() {
                     }
                 }
 
-                // Irreparable (dueño, 15-12-2026): la serie de la placa principal es obligatoria. Si no se
-                // escaneó con ESCANEAR PLACA, se pide acá. «Atrás» cierra el diálogo y no envía nada.
-                fun procesarRecovery(seriePlaca: String) {
+                // Irreparable: la serie de la placa principal se carga con ESCANEAR PLACA (opcional).
+                fun procesarRecovery(seriePlaca: String?) {
                     executeChangeStatus(
                         serial = serial,
                         newStatus = STATUS_PENDIENTE_FACTURACION,
@@ -2366,14 +2365,8 @@ class TerminalDetailsActivity : BaseActivity() {
                         mainBoardSerial = seriePlaca
                     )
                 }
-                if (PlacaPrincipal.serieValida(seriePlacaEscrita)) {
-                    procesarRecovery(seriePlacaEscrita)
-                } else {
-                    pedirSeriePlaca(
-                        onAtras = {},
-                        mensaje = "Irreparable: escaneá el QR de la placa principal (lector o cámara) o escribí la serie a mano. Es obligatoria.",
-                    ) { procesarRecovery(it) }
-                }
+                // Opcional (dueño, 16-12-2026): ya no se pide. Si el técnico la cargó con el botón, viaja.
+                procesarRecovery(seriePlacaEscrita.takeIf { PlacaPrincipal.serieValida(it) })
                 return@setOnClickListener
             }
 
