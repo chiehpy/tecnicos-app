@@ -154,13 +154,67 @@ class RepuestosDeclaradosTest {
         assertFalse(selNinguno[5])
     }
 
-    @Test fun declarado_no_se_destilda_al_tocarlo() {
-        val f = filas(Declarado(DISPLAY, 1, "Pablo"))
+    @Test fun declarado_se_puede_destildar_para_revertirlo_y_volver_a_tildar() {
+        val f = filas(Declarado(DISPLAY, 1, "Pablo"), Declarado(BATERIA, 1, null))
         val r = RepuestosDeclarados.renglones(f, listOf(0, 1, 2))
         val sel = RepuestosDeclarados.seleccionInicial(r, false) { false }
         val efecto = RepuestosDeclarados.tocar(r, sel, 1, checked = false) { 5 }
-        assertEquals(Efecto.BLOQUEADO_DECLARADO, efecto)
+        assertEquals(Efecto.QUITA_DECLARADO, efecto)
+        assertFalse(sel[1])
+        assertEquals(listOf(f[1]), RepuestosDeclarados.declaradosConservados(r, sel))
+        // Sólo se reenvía el que quedó: el destildado lo borra Salesforce.
+        assertEquals(listOf(BATERIA), RepuestosDeclarados.armarEnvio(RepuestosDeclarados.declaradosConservados(r, sel), emptyList()))
+        assertEquals(Efecto.OK, RepuestosDeclarados.tocar(r, sel, 1, checked = true) { 5 })
         assertTrue(sel[1])
+        assertEquals(f, RepuestosDeclarados.declaradosConservados(r, sel))
+    }
+
+    @Test fun quitar_todos_los_declarados_con_ninguno_manda_lista_vacia() {
+        val f = filas(Declarado(DISPLAY, 1, "Pablo"))
+        val r = RepuestosDeclarados.renglones(f, listOf(0, 1, 2))
+        val sel = RepuestosDeclarados.seleccionInicial(r, false) { false }
+        RepuestosDeclarados.tocar(r, sel, 1, checked = false) { 5 }
+        // Sin nada elegido todavía: no se puede confirmar.
+        assertFalse(RepuestosDeclarados.hayAlgoElegido(r, sel))
+        RepuestosDeclarados.tocar(r, sel, r.indexOf(Renglon.Ninguno), checked = true) { 5 }
+        assertTrue(RepuestosDeclarados.hayAlgoElegido(r, sel))
+        val conservados = RepuestosDeclarados.declaradosConservados(r, sel)
+        assertTrue(conservados.isEmpty())
+        assertEquals(emptyList<String>(), RepuestosDeclarados.armarEnvio(conservados, emptyList()))
+    }
+
+    // ---------- contador y sugeridos ----------
+
+    @Test fun cantidad_a_aplicar_suma_unidades_de_declarados_tildados_y_partes_nuevas() {
+        val f = filas(Declarado(DISPLAY, 1, "Pablo"), Declarado(DISPLAY, 1, "Pablo"), Declarado(BATERIA, 1, null))
+        val r = RepuestosDeclarados.renglones(f, listOf(0, 1, 2))
+        val sel = RepuestosDeclarados.seleccionInicial(r, false) { false }
+        assertEquals(3, RepuestosDeclarados.cantidadAAplicar(r, sel))      // Display x2 + Bateria
+        RepuestosDeclarados.tocar(r, sel, r.indexOf(Renglon.Parte(2)), true) { 5 }
+        assertEquals(4, RepuestosDeclarados.cantidadAAplicar(r, sel))
+        RepuestosDeclarados.tocar(r, sel, 1, checked = false) { 5 }        // quita Display x2
+        assertEquals(2, RepuestosDeclarados.cantidadAAplicar(r, sel))
+    }
+
+    @Test fun textos_del_contador() {
+        assertEquals("No vas a aplicar ningún repuesto", RepuestosDeclarados.textoCantidad(0))
+        assertEquals("Vas a aplicar 1 repuesto", RepuestosDeclarados.textoCantidad(1))
+        assertEquals("Vas a aplicar 5 repuestos", RepuestosDeclarados.textoCantidad(5))
+    }
+
+    @Test fun sugeridos_van_bajo_su_encabezado_y_sin_sugeridos_no_hay_encabezados() {
+        val r = RepuestosDeclarados.renglones(emptyList(), listOf(2, 0, 1), sugeridas = setOf(2))
+        assertEquals(
+            listOf(
+                Renglon.Ninguno,
+                Renglon.Encabezado(RepuestosDeclarados.ENCABEZADO_SUGERIDOS), Renglon.Parte(2),
+                Renglon.Encabezado(RepuestosDeclarados.ENCABEZADO_OTROS), Renglon.Parte(0), Renglon.Parte(1),
+            ),
+            r
+        )
+        // Un encabezado no cuenta ni se tilda.
+        val sel = RepuestosDeclarados.seleccionInicial(r, false) { false }
+        assertEquals(0, RepuestosDeclarados.cantidadAAplicar(r, sel))
     }
 
     @Test fun ninguno_no_quita_los_declarados() {
@@ -189,7 +243,8 @@ class RepuestosDeclaradosTest {
         val saldo: (Int) -> Int? = { origIdx -> if (origIdx == 2) 0 else 5 }
         val sel = RepuestosDeclarados.seleccionInicial(r, false) { false }
         assertTrue(sel[1])
-        RepuestosDeclarados.tocar(r, sel, 1, checked = false, saldoDe = saldo)
+        // Volver a tildar un declarado (sin saldo) no se bloquea.
+        RepuestosDeclarados.tocar(r, sel, 1, checked = true, saldoDe = saldo)
         assertTrue(sel[1])
         // Otra unidad del mismo repuesto sin saldo: bloqueada como hoy.
         val posFlexNuevo = r.indexOf(Renglon.Parte(2))

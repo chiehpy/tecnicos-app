@@ -737,8 +737,10 @@ class TerminalDetailsActivity : BaseActivity() {
      * Form 2 del flujo de Reparación COMPLETE: selección de repuestos utilizados.
      *
      * Si el caso ya tiene repuestos declarados (rebote de QA), van arriba en «Ya en la terminal»,
-     * tildados y fijos, y se reenvían siempre: cada envío borra y reinserta los repuestos del caso,
-     * y lo que no se reenvía vuelve a la mochila del técnico que lo consumió.
+     * tildados; se reenvían los que sigan tildados: cada envío borra y reinserta los repuestos del caso,
+     * así que destildar uno lo quita (verificado en Enofir_CaseSparepartsAPI; la devolución a la mochila
+     * del que lo consumió la hace el flow de Salesforce, sin probar). Arriba de todo, el contador de
+     * cuántos repuestos se van a aplicar. Los sugeridos por las fallas van remarcados.
      */
     private fun showRepairPartsDialog(
         fallasNuevas: List<String> = emptyList(),
@@ -760,7 +762,16 @@ class TerminalDetailsActivity : BaseActivity() {
             tieneSeleccionPrevia = repairedPartsNoneSelected || repairedPartsSelected.any { it },
         )
         val pretildar = RepuestosDeclarados.pretildarSinDeclarados(resultado.pretildar, catalogo, declarados)
-        val renglones = RepuestosDeclarados.renglones(declarados, resultado.orden)
+        val renglones = RepuestosDeclarados.renglones(declarados, resultado.orden, resultado.sugeridas)
+        // Los sugeridos por las fallas se remarcan: fondo ámbar, etiqueta y encabezado propio.
+        fun esSugerida(r: Renglon) = r is Renglon.Parte && r.origIdx in resultado.sugeridas
+        fun conEtiquetaSugerido(texto: CharSequence): CharSequence {
+            val sb = SpannableStringBuilder("SUGERIDO\n")
+            sb.setSpan(StyleSpan(Typeface.BOLD), 0, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(RelativeSizeSpan(0.8f), 0, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(ForegroundColorSpan(Color.parseColor("#E65100")), 0, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            return sb.append(texto)
+        }
 
         fun textoParte(part: RecoveredPartItem): CharSequence {
             val usadoSuffix = if (part.pn.endsWith("UND") || part.pn.endsWith("U")) " - USADO" else ""
@@ -795,7 +806,7 @@ class TerminalDetailsActivity : BaseActivity() {
             val cantSuffix = if (fila.qty > 1) " x${fila.qty}" else ""
             val sb = SpannableStringBuilder("${fila.nombre}$usadoSuffix$cantSuffix")
             val ini = sb.length + 1
-            sb.append("\n").append(RepuestosDeclarados.lineaTecnico(fila))
+            sb.append("\n").append(RepuestosDeclarados.lineaTecnico(fila)).append(" · destildalo para quitarlo")
             sb.setSpan(RelativeSizeSpan(0.85f), ini, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             sb.setSpan(StyleSpan(Typeface.BOLD), ini, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             sb.setSpan(ForegroundColorSpan(Color.parseColor("#1565C0")), ini, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -814,7 +825,7 @@ class TerminalDetailsActivity : BaseActivity() {
                 is Renglon.Encabezado -> r.texto
                 is Renglon.YaDeclarado -> textoDeclarado(r.fila)
                 Renglon.Ninguno -> noneLabel
-                is Renglon.Parte -> textoParte(catalogo[r.origIdx])
+                is Renglon.Parte -> textoParte(catalogo[r.origIdx]).let { if (esSugerida(r)) conEtiquetaSugerido(it) else it }
             }
         }
 
@@ -832,13 +843,15 @@ class TerminalDetailsActivity : BaseActivity() {
         val tipoEncabezado = 0
         val tipoDeclarado = 1
         val tipoNormal = 2
+        val tipoSugerido = 3
         val partsAdapter = object : android.widget.ArrayAdapter<CharSequence>(
             this, android.R.layout.simple_list_item_multiple_choice, allItems
         ) {
-            override fun getViewTypeCount(): Int = 3
-            override fun getItemViewType(position: Int): Int = when (renglones[position]) {
-                is Renglon.Encabezado -> tipoEncabezado
-                is Renglon.YaDeclarado -> tipoDeclarado
+            override fun getViewTypeCount(): Int = 4
+            override fun getItemViewType(position: Int): Int = when {
+                renglones[position] is Renglon.Encabezado -> tipoEncabezado
+                renglones[position] is Renglon.YaDeclarado -> tipoDeclarado
+                esSugerida(renglones[position]) -> tipoSugerido
                 else -> tipoNormal
             }
             override fun areAllItemsEnabled(): Boolean = false
@@ -875,9 +888,11 @@ class TerminalDetailsActivity : BaseActivity() {
                         a.getColorStateList(0)?.let { setTextColor(it) }
                         a.recycle()
                         if (tipo == tipoDeclarado) {
-                            // Ya en la terminal: fondo azul muy claro y tilde gris (no se puede destildar).
+                            // Ya en la terminal: fondo azul muy claro (se puede destildar para quitarlo).
                             setBackgroundColor(Color.parseColor("#E8F0FB"))
-                            checkMarkTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#9E9E9E"))
+                        } else if (tipo == tipoSugerido) {
+                            // Sugerido por las fallas: fondo ámbar.
+                            setBackgroundColor(Color.parseColor("#FFF3CD"))
                         }
                     }
                 v.text = allItems[position]
@@ -896,8 +911,24 @@ class TerminalDetailsActivity : BaseActivity() {
                 return v
             }
         }
+        // Título propio: arriba de todo dice cuántos repuestos se van a aplicar (se actualiza al tildar).
+        val txtCantidad = TextView(this).apply {
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#2E7D32"))
+        }
+        val tituloView = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(padHPx, (16 * density).toInt(), padHPx, (6 * density).toInt())
+            addView(TextView(this@TerminalDetailsActivity).apply {
+                text = "Repuestos utilizados"
+                textSize = 20f
+                setTextColor(Color.parseColor("#212121"))
+            })
+            addView(txtCantidad)
+        }
         val partsDialog = AlertDialog.Builder(this)
-            .setTitle("Repuestos utilizados")
+            .setCustomTitle(tituloView)
             .setAdapter(partsAdapter, null)
             .setPositiveButton("Aceptar", null)
             .setNegativeButton("Cancelar", null)
@@ -908,14 +939,19 @@ class TerminalDetailsActivity : BaseActivity() {
         val partsList = partsDialog.listView
         partsList.choiceMode = ListView.CHOICE_MODE_MULTIPLE
         dialogSelected.forEachIndexed { i, sel -> partsList.setItemChecked(i, sel) }
+        fun actualizarCantidad() {
+            val n = RepuestosDeclarados.cantidadAAplicar(renglones, dialogSelected)
+            txtCantidad.text = RepuestosDeclarados.textoCantidad(n)
+        }
+        actualizarCantidad()
         partsList.setOnItemClickListener { _, _, which, _ ->
             val efecto = RepuestosDeclarados.tocar(renglones, dialogSelected, which, partsList.isItemChecked(which)) { origIdx ->
                 mochilaDisponible(catalogo[origIdx])
             }
             dialogSelected.forEachIndexed { i, sel -> if (partsList.isItemChecked(i) != sel) partsList.setItemChecked(i, sel) }
             when (efecto) {
-                RepuestosDeclarados.Efecto.BLOQUEADO_DECLARADO -> Toast.makeText(
-                    this, "Ya está en la terminal. Para sacarlo, pedíselo al pañol", Toast.LENGTH_LONG
+                RepuestosDeclarados.Efecto.QUITA_DECLARADO -> Toast.makeText(
+                    this, "Se quita de la terminal al aceptar", Toast.LENGTH_SHORT
                 ).show()
                 // Sin saldo en la mochila: no se puede elegir (Salesforce lo rechazaría igual).
                 RepuestosDeclarados.Efecto.BLOQUEADO_SIN_SALDO -> {
@@ -928,6 +964,7 @@ class TerminalDetailsActivity : BaseActivity() {
                 }
                 RepuestosDeclarados.Efecto.OK -> Unit
             }
+            actualizarCantidad()
         }
 
         partsDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -943,9 +980,11 @@ class TerminalDetailsActivity : BaseActivity() {
             val tildadas = RepuestosDeclarados.partesTildadas(renglones, dialogSelected)
             resultado.orden.forEach { origIdx -> repairedPartsSelected[origIdx] = origIdx in tildadas }
             partsDialog.dismiss()
-            // Ya declarados (una entrada por unidad) + lo nuevo: si no se reenvían, Salesforce los borra.
-            val selected = RepuestosDeclarados.armarEnvio(declarados, getSelectedRepairedParts())
-            onConfirm(selected, repairedPartsNoneSelected && !hayDeclarados)
+            // Ya declarados que siguen tildados (una entrada por unidad) + lo nuevo: lo que no se reenvía,
+            // Salesforce lo borra (así el técnico revierte un repuesto cargado por error).
+            val conservados = RepuestosDeclarados.declaradosConservados(renglones, dialogSelected)
+            val selected = RepuestosDeclarados.armarEnvio(conservados, getSelectedRepairedParts())
+            onConfirm(selected, repairedPartsNoneSelected && conservados.isEmpty())
         }
     }
 

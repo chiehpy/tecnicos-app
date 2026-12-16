@@ -46,8 +46,10 @@ object RepuestosDeclarados {
 
     const val ENCABEZADO_DECLARADOS = "Ya en la terminal"
     const val ENCABEZADO_NUEVOS = "Repuestos nuevos"
+    const val ENCABEZADO_SUGERIDOS = "Sugeridos por las fallas"
+    const val ENCABEZADO_OTROS = "Otros repuestos"
 
-    enum class Efecto { OK, BLOQUEADO_DECLARADO, BLOQUEADO_SIN_SALDO }
+    enum class Efecto { OK, QUITA_DECLARADO, BLOQUEADO_SIN_SALDO }
 
     /** Ids de Salesforce: se comparan por los primeros 15 caracteres (15 y 18 son el mismo registro). */
     fun clave(id: String?): String? =
@@ -100,8 +102,11 @@ object RepuestosDeclarados {
     /**
      * Arma los renglones: «Ya en la terminal» + declarados arriba de todo, después la opción
      * Ninguno y el catálogo en [orden] (el de RepuestosSugeridos). Sin declarados = igual que hoy.
+     *
+     * [sugeridas] (índices del catálogo): si hay, se agrupan bajo los encabezados
+     * «Sugeridos por las fallas» y «Otros repuestos». Sin sugeridas no hay encabezados.
      */
-    fun renglones(filas: List<Fila>, orden: List<Int>): List<Renglon> {
+    fun renglones(filas: List<Fila>, orden: List<Int>, sugeridas: Set<Int> = emptySet()): List<Renglon> {
         val out = mutableListOf<Renglon>()
         if (filas.isNotEmpty()) {
             out += Renglon.Encabezado(ENCABEZADO_DECLARADOS)
@@ -109,7 +114,17 @@ object RepuestosDeclarados {
             out += Renglon.Encabezado(ENCABEZADO_NUEVOS)
         }
         out += Renglon.Ninguno
-        orden.forEach { out += Renglon.Parte(it) }
+        var anterior: Boolean? = null
+        orden.forEach { idx ->
+            if (sugeridas.isNotEmpty()) {
+                val esSug = idx in sugeridas
+                if (esSug != anterior) {
+                    out += Renglon.Encabezado(if (esSug) ENCABEZADO_SUGERIDOS else ENCABEZADO_OTROS)
+                    anterior = esSug
+                }
+            }
+            out += Renglon.Parte(idx)
+        }
         return out
     }
 
@@ -142,7 +157,7 @@ object RepuestosDeclarados {
      * Aplica un toque sobre el renglón [pos] ([checked] es el valor que el ListView le dio al
      * tilde). Actualiza [sel]; la UI después copia [sel] al ListView.
      *
-     * - Ya declarado: no cambia nunca.
+     * - Ya declarado: se puede destildar (sale de la terminal al confirmar) y volver a tildar.
      * - Ninguno: limpia las partes nuevas; los ya declarados quedan.
      * - Parte sin saldo en la mochila ([saldoDe] <= 0): no se puede tildar.
      */
@@ -159,8 +174,8 @@ object RepuestosDeclarados {
                 return Efecto.OK
             }
             is Renglon.YaDeclarado -> {
-                sel[pos] = true
-                return Efecto.BLOQUEADO_DECLARADO
+                sel[pos] = checked
+                return if (checked) Efecto.OK else Efecto.QUITA_DECLARADO
             }
             Renglon.Ninguno -> {
                 renglones.forEachIndexed { i, x -> if (x is Renglon.Parte) sel[i] = false }
@@ -182,6 +197,27 @@ object RepuestosDeclarados {
     /** Hay algo elegido para poder confirmar (un ya declarado cuenta). */
     fun hayAlgoElegido(renglones: List<Renglon>, sel: BooleanArray): Boolean =
         renglones.indices.any { sel[it] && renglones[it] !is Renglon.Encabezado }
+
+    /** Ya declarados que siguen tildados: son los que se reenvían. Los destildados salen del caso. */
+    fun declaradosConservados(renglones: List<Renglon>, sel: BooleanArray): List<Fila> =
+        renglones.indices.mapNotNull { i -> (renglones[i] as? Renglon.YaDeclarado)?.takeIf { sel[i] }?.fila }
+
+    /** Unidades que se van a aplicar: cantidad de cada ya declarado tildado + una por cada parte nueva tildada. */
+    fun cantidadAAplicar(renglones: List<Renglon>, sel: BooleanArray): Int =
+        renglones.indices.sumOf { i ->
+            when (val r = renglones[i]) {
+                is Renglon.YaDeclarado -> if (sel[i]) r.fila.qty.coerceAtLeast(1) else 0
+                is Renglon.Parte -> if (sel[i]) 1 else 0
+                else -> 0
+            }
+        }
+
+    /** Texto del contador de arriba del diálogo. */
+    fun textoCantidad(n: Int): String = when (n) {
+        0 -> "No vas a aplicar ningún repuesto"
+        1 -> "Vas a aplicar 1 repuesto"
+        else -> "Vas a aplicar $n repuestos"
+    }
 
     /** Partes del catálogo tildadas como nuevas (origIdx), en el orden del diálogo. */
     fun partesTildadas(renglones: List<Renglon>, sel: BooleanArray): Set<Int> =

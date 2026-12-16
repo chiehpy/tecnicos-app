@@ -20,8 +20,9 @@ object RepuestosSugeridos {
     /**
      * @param orden índices sobre la lista de partes recibida: sugeridas primero, luego el resto en el orden de hoy.
      * @param pretildar índices (misma lista) a pretildar.
+     * @param sugeridas índices (misma lista) sugeridos por las fallas, estén o no pretildados.
      */
-    data class Resultado(val orden: List<Int>, val pretildar: Set<Int>)
+    data class Resultado(val orden: List<Int>, val pretildar: Set<Int>, val sugeridas: Set<Int> = emptySet())
 
     private val SUFIJO_COLOR = Regex("""\s*\((amarilla|blanca|celeste)\)\s*$""", RegexOption.IGNORE_CASE)
 
@@ -132,6 +133,6 @@ object RepuestosSugeridos {
         // sugerido (dueño, 17-11-2026). Orden estable: dentro de cada grupo, sugeridos primero.
         val orden = (sugeridas.toList() + base.filter { it !in sugeridas })
             .sortedByDescending { (saldoDe(partes[it]) ?: 1) > 0 }
-        return Resultado(orden, if (tieneSeleccionPrevia) emptySet() else tildar)
+        return Resultado(orden, if (tieneSeleccionPrevia) emptySet() else tildar, sugeridas.toSet())
     }
 }
