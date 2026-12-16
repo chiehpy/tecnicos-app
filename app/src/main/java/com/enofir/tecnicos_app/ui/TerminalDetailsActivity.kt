@@ -755,7 +755,7 @@ class TerminalDetailsActivity : BaseActivity() {
         val resultado = RepuestosSugeridos.calcular(
             partes = catalogo,
             claveCatalogo = CatalogsStore.catalogKey(serial),
-            fallas = RepuestosSugeridos.fallasDelCaso(revisionInicialFailures, fallasNuevas),
+            fallas = RepuestosSugeridos.fallasParaSugerir(hayDeclarados, revisionInicialFailures, fallasNuevas),
             sugerencias = CatalogsStore.partsSuggestions,
             usageCount = { part -> part.usageCount ?: getPartUsageCount(part.sfId ?: part.pn) },
             saldoDe = { part -> mochilaDisponible(part) },

@@ -57,6 +57,16 @@ object RepuestosSugeridos {
             .filter { it.isNotEmpty() }
             .distinct()
 
+    /**
+     * Fallas que generan sugerencias. Primera reparación: las de Revisión inicial + las nuevas.
+     * Con repuestos ya puestos (reabierta o rebote de QA) las de Revisión inicial ya se atendieron:
+     * se sugiere sólo por las fallas NUEVAS que marca el técnico (dueño, 16-12-2026).
+     */
+    fun fallasParaSugerir(
+        hayDeclarados: Boolean, revisionInicial: List<String>, nuevas: List<String>,
+    ): List<String> =
+        if (hayDeclarados) fallasDelCaso(nuevas) else fallasDelCaso(revisionInicial, nuevas)
+
     /** Parseo tolerante: null si falta o viene mal formado. */
     fun parse(el: JsonElement?): Sugerencias? = runCatching {
         val obj = el?.takeIf { it.isJsonObject }?.asJsonObject ?: return null

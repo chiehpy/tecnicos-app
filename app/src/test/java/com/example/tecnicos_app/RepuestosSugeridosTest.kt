@@ -112,6 +112,15 @@ class RepuestosSugeridosTest {
         )
     }
 
+    @Test fun conRepuestosYaPuestosSoloSugiereLasFallasNuevas() {
+        // Primera reparación: Revisión inicial (x, y) + nuevas (k).
+        assertEquals(listOf("x", "y", "k"), RepuestosSugeridos.fallasParaSugerir(false, listOf("x; y"), listOf("k")))
+        // Reabierta o rebote de QA: x e y ya se atendieron, sólo la nueva.
+        assertEquals(listOf("k"), RepuestosSugeridos.fallasParaSugerir(true, listOf("x; y"), listOf("k")))
+        // Sin fallas nuevas no hay nada que sugerir.
+        assertTrue(RepuestosSugeridos.fallasParaSugerir(true, listOf("x; y"), emptyList()).isEmpty())
+    }
+
     @Test fun canonYColorOk() {
         assertEquals("Carcasa posterior", RepuestosSugeridos.canon("Carcasa posterior (Amarilla)"))
         assertTrue(RepuestosSugeridos.colorOk("Tapa", "N950_celeste"))
