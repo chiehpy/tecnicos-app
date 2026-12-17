@@ -2258,6 +2258,8 @@ class TerminalDetailsActivity : BaseActivity() {
                                     failureObservations = if (irreparableUsesFailureObs) resolvedFailures else if (isIrreparable) null else resolvedFailures,
                                     initialDiagnosis = if (isIrreparable && !irreparableUsesFailureObs) resolvedFailures else null,
                                     saveHistory = !isQa,
+                                    // La serie escaneada con ESCANEAR PLACA también viaja al cambiar de estado (Irreparable, etc.).
+                                    mainBoardSerial = seriePlacaEscrita.takeIf { PlacaPrincipal.serieValida(it) },
                                     onOk = {
                                         if (isQa && qaObsForMdw != null) {
                                             executeRejectQa(
