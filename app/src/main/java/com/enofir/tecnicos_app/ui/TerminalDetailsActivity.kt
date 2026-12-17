@@ -127,11 +127,11 @@ class TerminalDetailsActivity : BaseActivity() {
     }
 
     /** Pide la mochila al MDW. Silencioso si falla o si el técnico no tiene mochila activa. */
-    private fun refreshMochila() {
+    private fun refreshMochila(onListo: ((consultada: Boolean) -> Unit)? = null) {
         ApiClient.fetchMochila().enqueue(object : Callback<MochilaResponse> {
             override fun onResponse(call: Call<MochilaResponse>, response: Response<MochilaResponse>) {
-                if (!response.isSuccessful) return   // error del MDW/SF: se deja lo ultimo que se sabia
-                val body = response.body() ?: return
+                if (!response.isSuccessful) { onListo?.invoke(false); return }   // error del MDW/SF: se deja lo ultimo que se sabia
+                val body = response.body() ?: run { onListo?.invoke(false); return }
                 mochilaSinControl = body.sinControl.orEmpty().mapNotNull { mochilaKey(it) }.toSet()
                 mochilaSaldo = if (body.tieneMochila && body.activa) {
                     body.items
@@ -139,8 +139,9 @@ class TerminalDetailsActivity : BaseActivity() {
                         .groupBy({ it.first }, { it.second })
                         .mapValues { (_, qtys) -> qtys.sum() }
                 } else null
+                onListo?.invoke(true)
             }
-            override fun onFailure(call: Call<MochilaResponse>, t: Throwable) { /* sin red: igual que hoy */ }
+            override fun onFailure(call: Call<MochilaResponse>, t: Throwable) { onListo?.invoke(false) /* sin red: igual que hoy */ }
         })
     }
 
@@ -1674,6 +1675,16 @@ class TerminalDetailsActivity : BaseActivity() {
         val isLimpieza    = role == ROLE_LIMPIEZA
         val isReparacion  = role == ROLE_REPARACION
         if (isReparacion) { refreshMochila(); com.enofir.tecnicos_app.core.FotosRepuestos.refresh(this) }
+        // Rol Film (17-12-2026): ve cuántos films le quedan en SU mochila.
+        val isFilm = role == "Film"
+        if (isFilm) {
+            val tvMochilaFilm = findViewById<TextView>(R.id.tvMochilaFilm)
+            tvMochilaFilm.visibility = View.VISIBLE
+            tvMochilaFilm.text = "Consultando tu mochila..."
+            refreshMochila { consultada ->
+                tvMochilaFilm.text = com.enofir.tecnicos_app.core.FilmEnMochila.texto(consultada, mochilaSaldo)
+            }
+        }
 
         // Serie de la placa principal (15-12-2026, pedido de los técnicos): se escanea con la terminal
         // abierta, desde este botón, y viaja con el cierre. Voluntaria en Reparación y en Recovery.
@@ -1914,6 +1925,11 @@ class TerminalDetailsActivity : BaseActivity() {
                     .setNegativeButton("Cancelar", null)
                     .show()
             }
+        } else if (isFilm) {
+            failureObsContainer.visibility = View.GONE
+            recoveryContainer.visibility = View.GONE
+            btnComplete.text = "APLICAR FILM"
+            btnChangeState.text = "CAMBIAR ESTADO"
         } else {
             failureObsContainer.visibility = View.GONE
             recoveryContainer.visibility = View.GONE
