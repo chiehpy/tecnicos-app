@@ -231,7 +231,8 @@ object ApiClient {
         technicianName: String? = null,
         firmwareBelow230: Boolean? = null,
         discardedFailures: List<String>? = null,
-        mainBoardSerial: String? = null
+        mainBoardSerial: String? = null,
+        abrioTerminal: Boolean? = null
     ): Call<TerminalEventResponse> {
         val s = serial.trim()
         val r = role.trim()
@@ -254,7 +255,8 @@ object ApiClient {
             initialDiagnosis = initialDiagnosis?.takeIf { it.isNotEmpty() },
             firmwareBelow230 = firmwareBelow230,
             discardedFailures = discardedFailures?.takeIf { it.isNotEmpty() },
-            mainBoardSerial = mainBoardSerial?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+            mainBoardSerial = mainBoardSerial?.trim()?.uppercase()?.takeIf { it.isNotEmpty() },
+            abrioTerminal = abrioTerminal?.takeIf { it }
         )
 
         return api().terminalEvent(payload)

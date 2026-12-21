@@ -110,6 +110,11 @@ data class TerminalEventRequest(
     @SerializedName("mainBoardSerial")
     val mainBoardSerial: String? = null,
 
+    // Terminal rechazada por QA que el técnico de Reparación abrió (21-12-2026): sólo se manda en true.
+    // El Apex pone firmware, llave y apps en no OK. Un MDW viejo ignora el campo.
+    @SerializedName("abrioTerminal")
+    val abrioTerminal: Boolean? = null,
+
     // Valor anterior del técnico (para RELEASE)
     @SerializedName("previousValue")
     val previousValue: String? = null

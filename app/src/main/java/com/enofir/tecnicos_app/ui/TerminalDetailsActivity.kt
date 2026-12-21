@@ -53,6 +53,7 @@ import java.io.OutputStream
 import java.net.Socket
 import kotlin.concurrent.thread
 import com.enofir.tecnicos_app.core.PlacaPrincipal
+import com.enofir.tecnicos_app.core.ReaperturaTerminal
 import com.enofir.tecnicos_app.utils.ChipState
 import com.enofir.tecnicos_app.utils.IrreparableChecker
 import com.enofir.tecnicos_app.utils.StatusChip
@@ -1348,6 +1349,8 @@ class TerminalDetailsActivity : BaseActivity() {
     // El QR se lee con el lector del laboratorio (escribe como teclado y manda Enter) o con la cámara
     // («Escanear QR», el mismo lector de la serie de batería de TechFlow CL).
     private var seriePlacaEscrita = ""
+    // Veces que QA rechazó el caso (del lookup). Con > 0, al cerrar Reparación se pregunta si abrió la terminal.
+    private var qaRejectCountDelCaso = 0
     private var onPlacaEscaneada: ((String) -> Unit)? = null
     private val placaScanLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
@@ -1511,7 +1514,8 @@ class TerminalDetailsActivity : BaseActivity() {
         initialDiagnosis: List<String>? = null,
         firmwareBelow230: Boolean? = null,
         discardedFailures: List<String>? = null,
-        mainBoardSerial: String? = null
+        mainBoardSerial: String? = null,
+        abrioTerminal: Boolean? = null
     ) {
         btnComplete.isEnabled = false
         StatusChip.apply(chip, ChipState.PROCESSING, "PROCESANDO")
@@ -1527,7 +1531,7 @@ class TerminalDetailsActivity : BaseActivity() {
                 serial = serial,
                 expectedStatus = null,   // COMPLETE: el estado resultante lo decide el Apex (lo reporta el MDW)
                 callFactory = {
-                    ApiClient.complete(serial, role, observations, appOk = appOkValue, firmwareOk = firmwareOk, llaveOk = llaveOk, spareParts = spareParts, caseId = caseId, repairTime = repairTime, initialDiagnosis = initialDiagnosis, technicianName = techName, firmwareBelow230 = firmwareBelow230, discardedFailures = discardedFailures, mainBoardSerial = mainBoardSerial)
+                    ApiClient.complete(serial, role, observations, appOk = appOkValue, firmwareOk = firmwareOk, llaveOk = llaveOk, spareParts = spareParts, caseId = caseId, repairTime = repairTime, initialDiagnosis = initialDiagnosis, technicianName = techName, firmwareBelow230 = firmwareBelow230, discardedFailures = discardedFailures, mainBoardSerial = mainBoardSerial, abrioTerminal = abrioTerminal)
                 },
             ) { result ->
                 hideLoadingOverlay()
@@ -2024,6 +2028,7 @@ class TerminalDetailsActivity : BaseActivity() {
                     }
 
                     val qaRejectCount = cs?.qaRejectCount
+                    qaRejectCountDelCaso = qaRejectCount ?: 0
                     if (qaRejectCount != null && qaRejectCount > 0) {
                         qaRejectCountRow.visibility = View.VISIBLE
                         tvQaRejectCountValue.text = qaRejectCount.toString()
@@ -2406,15 +2411,33 @@ class TerminalDetailsActivity : BaseActivity() {
                                     val totalSeconds = ((nowTs - startTimestamp) / 1000).toInt()
                                     val repairTime = "%02d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60)
 
-                                    executeComplete(
-                                        serial, role, chip, tvResult, btnComplete,
-                                        spareParts = selected.ifEmpty { null },
-                                        caseId = csId,
-                                        repairTime = repairTime,
-                                        initialDiagnosis = envio.initialDiagnosis.ifEmpty { null },
-                                        discardedFailures = envio.discardedFailures.ifEmpty { null },
-                                        mainBoardSerial = seriePlaca
-                                    )
+                                    fun cerrarReparacion(abrio: Boolean?) {
+                                        executeComplete(
+                                            serial, role, chip, tvResult, btnComplete,
+                                            spareParts = selected.ifEmpty { null },
+                                            caseId = csId,
+                                            repairTime = repairTime,
+                                            initialDiagnosis = envio.initialDiagnosis.ifEmpty { null },
+                                            discardedFailures = envio.discardedFailures.ifEmpty { null },
+                                            mainBoardSerial = seriePlaca,
+                                            abrioTerminal = abrio
+                                        )
+                                    }
+
+                                    // Terminal que volvió de un rechazo de QA: ¿la abriste? Si sí, firmware, llave y
+                                    // apps vuelven a no OK (21-12-2026). Con la placa ya escaneada se da por abierta.
+                                    when (ReaperturaTerminal.decidir(qaRejectCountDelCaso, seriePlaca != null)) {
+                                        ReaperturaTerminal.Decision.NO_APLICA -> cerrarReparacion(null)
+                                        ReaperturaTerminal.Decision.ABRIO -> cerrarReparacion(true)
+                                        ReaperturaTerminal.Decision.PREGUNTAR -> AlertDialog.Builder(this)
+                                            .setTitle("¿Abriste la terminal?")
+                                            .setMessage("QA la rechazó. Si la abriste, tiene que volver a pasar por firmware, llaves y apps antes de QA.")
+                                            .setCancelable(false)
+                                            .setPositiveButton("Sí, la abrí") { _, _ -> cerrarReparacion(true) }
+                                            .setNegativeButton("No la abrí") { _, _ -> cerrarReparacion(false) }
+                                            .setNeutralButton("Volver", null)
+                                            .show()
+                                    }
                                 }
                             }
                         }
